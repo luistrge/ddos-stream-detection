@@ -1,0 +1,315 @@
+\documentclass[10pt,conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{cuted}
+
+\usepackage{capt-of}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usepackage[hidelinks]{hyperref}
+\hyphenation{DDoS Kafka Spark}
+
+\raggedbottom
+\begin{document}
+
+\title{Early and Adaptive DDoS Attack Detection in High-Volume Network Flows Using Distributed Stream Processing and Machine Learning}
+
+\author{\IEEEauthorblockN{Mateo Solari López, Isidora Bravo Ortiz, Luis Trigueros Espada}
+\IEEEauthorblockA{\textit{Escuela de Informática y Telecomunicaciones, Facultad de Ingeniería y Ciencias, Universidad Diego Portales}\\
+\{mateo.solari1, isidora.bravo2, luis.trigueros\}@mail.udp.cl}}
+
+\maketitle
+
+\begin{abstract}
+DDoS attacks mostly end within minutes, so they must be detected automatically and early, on traffic volumes where analyzing every flow with a machine-learning model is costly. We formulate early detection on a high-volume stream of flow records as a multi-objective problem (short delay, few false positives, few missed attacks) constrained by throughput and memory, justify the choice of the dataset, CIC-DDoS2019, and review fourteen related works, from statistical detectors and flow classifiers to streaming and two-stage detectors. Accuracy is no longer the open question; its cost is. Two-stage detectors reduce what a classifier must analyze, but run on a single machine, test a single configuration, and build their reference of normal traffic in ways that a long attack can corrupt; streaming detectors classify all traffic and rarely measure what detection costs. We derive three open gaps, one per research question, and the evaluation practices they imply, and outline the general direction of our solution.
+\end{abstract}
+
+\begin{IEEEkeywords}
+DDoS detection, network flows, distributed stream processing, machine learning
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}\label{sec:intro}
+A Distributed Denial-of-Service (DDoS) attack makes a service unavailable by flooding it with traffic from many sources~\cite{mirkovic}. The scale is large and growing: in the first half of 2026, Cloudflare alone mitigated 23.2 million network-layer attacks, 935 of them above 1~Tbps~\cite{cloudflare}, and an attack of 100~Gbps can already knock most unprotected data centers offline~\cite{cloudflare}.
+
+It is also a problem of time. 90.6\% of Cloudflare's network-layer attacks ended in under 10 minutes~\cite{cloudflare}, and in the dataset we use most attacks last between 4 and 24 minutes~\cite{cicpage}. The report itself states that there is no practical window for human intervention, because by the time an alert reaches an analyst the attack has already ended~\cite{cloudflare}. Detection must therefore be automatic and early. It must also be affordable: the traffic to be watched is large and mostly legitimate, and machine-learning classifiers, while more accurate than lightweight statistical detectors, need substantial resources at such volumes~\cite{pandey}.
+
+Accuracy itself is no longer the main obstacle: detectors that separate attack from benign traffic consistently report accuracy, precision, or F1-scores around 99\% or higher~\cite{awan,idhammad,banitalebi,shi,pandey}, even if some of these evaluations are optimistic (Section~\ref{sec:related}). What is missing is knowing what that accuracy costs on a high-volume stream, and whether a detector can still trust its notion of normal traffic when that notion is learned from recent traffic that a long attack has become part of~\cite{sommer}. Answering both tells an operator how much computation a deployment needs, where more computation stops paying off, and whether its alarms remain reliable while an attack lasts.
+
+The rest of the paper is organized as follows. Section~\ref{sec:problem} formulates the problem and states three research questions, and Section~\ref{sec:dataset} describes and justifies the dataset. Section~\ref{sec:related} reviews related work in light of those questions, and Section~\ref{sec:discussion} derives the gaps that remain open and what they imply for evaluation. Section~\ref{sec:solution} outlines the direction of the solution, and Section~\ref{sec:conclusion} concludes.
+
+% =====================================================================
+\section{Problem Description}\label{sec:problem}
+
+\subsection{Setting and Task}
+\emph{Data.} A flow is the set of packets exchanged between two endpoints that share the same source and destination address and port and the same transport protocol. A flow exporter at the gateway in front of the protected services (CICFlowMeter-V3 in our dataset~\cite{cicpage,sharafaldin}) summarizes each flow into a record $x_i$ with a timestamp $t_i$, its identifiers, and more than 80 statistical features, such as packet counts and lengths, inter-arrival times, TCP flag counts, and packet rates~\cite{sharafaldin}. The records form an unbounded, time-ordered stream $S=\big((x_1,t_1),(x_2,t_2),\dots\big)$ that arrives at a rate of $\lambda(t)$ records per second, which varies over time. Each record has a label $y_i\in\{\text{benign},\text{attack}\}$ that is not available while the stream is processed: labels of past traffic can only be used offline, to train models and to evaluate them.
+
+\emph{Attack.} Legitimate traffic never stops. A volumetric attack occupies an unknown interval $[t_a,t_e]$, whose length ranges from minutes to hours~\cite{cicpage}. During that interval, attack records arrive interleaved with legitimate ones and $\lambda(t)$ rises (Fig.~\ref{fig:setting}).
+
+\emph{Task.} The stream is processed online: each record is read once, in arrival order, and a decision taken at time $t$ may use only the records with $t_i\le t$. The detector must produce two outputs. The first is an alarm at a time $\tau\ge t_a$, as close as possible to $t_a$, which signals that an attack is under way. The second is a label $\hat{y}_i$ for every record, which identifies the attack flows so that they can be filtered while legitimate users keep being served. The alarm alone says that the service is under attack, but not which traffic to block; the labels alone, if they arrive late, block the attack after the damage is done.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.6mm]}]
+\fill[black!10] (2.0,0) rectangle (6.4,2.05);
+\draw[->,line width=0.6pt] (0,0) -- (8.1,0) node[below left,font=\scriptsize] {time};
+\draw[->,line width=0.6pt] (0,0) -- (0,2.25) node[above,font=\scriptsize] {$\lambda(t)$};
+\draw[line width=0.9pt] plot[smooth] coordinates {(0,0.55) (0.5,0.62) (1.0,0.5) (1.5,0.6) (2.0,0.57) (2.4,1.45) (2.9,1.75) (3.6,1.7) (4.4,1.82) (5.2,1.68) (6.0,1.76) (6.4,1.6) (6.7,0.62) (7.2,0.52) (7.8,0.58)};
+\node[font=\scriptsize] at (4.2,1.98) {attack under way};
+\node[font=\scriptsize,align=center] at (1.0,0.95) {legitimate\\traffic only};
+\draw[line width=0.6pt,dashed] (2.0,0) -- (2.0,2.05); \node[below] at (2.0,0) {$t_a$};
+\draw[line width=0.6pt,dashed] (6.4,0) -- (6.4,2.05); \node[below] at (6.4,0) {$t_e$};
+\draw[line width=0.9pt] (2.9,0) -- (2.9,0.25); \node[below] at (2.9,0) {$\tau$};
+\draw[decorate,decoration={brace,amplitude=3pt},line width=0.6pt] (2.0,0.3) -- (2.9,0.3) node[midway,above=3pt] {$D$};
+\end{tikzpicture}
+\caption{Illustration of the setting. The attack occupies an unknown interval $[t_a,t_e]$ during which the arrival rate $\lambda(t)$ rises; the alarm at $\tau$ should come as soon as possible, with detection delay $D=\tau-t_a$.}
+\label{fig:setting}
+\end{figure}
+
+\subsection{Formulation}
+Let $R$ be the recall and $\mathit{FPR}$ the false-positive rate of the labels $\hat{y}_i$ with respect to $y_i$, $D=\tau-t_a$ the detection delay, $\mu$ the sustained processing rate, $M$ the memory used, and $C$ the processing cost, that is, the computational work the detector spends per record (for example, CPU time). The problem is
+\begin{equation}
+\min\ \big(D,\ \mathit{FPR},\ 1-R\big)\ \ \text{s.t.}\ \ \mu \ge \lambda(t)\ \forall t,\ \ M \le M_{\max}.
+\label{eq:problem}
+\end{equation}
+If $\mu$ falls below $\lambda(t)$, a backlog builds and every decision arrives late; on fixed hardware, lowering $C$ raises the attainable $\mu$, so cost is what links detection quality to the throughput constraint. The $\mathit{FPR}$ must be very low because legitimate traffic is most of what a network carries, so even a small rate means many false alarms~\cite{sommer}. Memory must be bounded because the stream never ends, so a detector whose state grows with the traffic would eventually fail. The objectives conflict: more evidence per decision lowers errors but delays the alarm and raises $C$. There is no single best detector, only trade-offs, and characterizing them is the core of the problem.
+
+\subsection{Difficulties}
+\emph{Peak load at the worst moment.} A flooding attack is itself a surge of $\lambda(t)$, so the heaviest load arrives exactly when the system must react fastest and has the least evidence, since right after $t_a$ only a few attack records have arrived.
+
+\emph{Moving normal.} Normal traffic changes with users, time, and demand~\cite{sommer}, and legitimate surges can resemble attacks~\cite{behal}, so no fixed description of normal holds.
+
+\emph{Contaminated normal.} With labels hidden, normal can only be learned from observed traffic, which in real networks contains attacks that make the learned model miss later attacks~\cite{cretu}. The longer the attack, the larger its share of the traffic from which normal is learned.
+
+\subsection{Scope and Research Questions}
+We consider volumetric DDoS attacks seen through flow records, excluding payloads, application-layer attacks, and mitigation; labels are used only offline, for training and evaluation, and recorded traffic replayed chronologically stands in for a live stream. In terms of~\eqref{eq:problem}, we ask:
+\begin{itemize}
+\item[RQ1] What is the trade-off between detection quality (recall, false-positive rate, delay) and processing cost $C$, and how far can $C$ be reduced before quality degrades?
+\item[RQ2] How do throughput, delay, and memory scale as $\lambda(t)$ grows?
+\item[RQ3] How reliable is a reference of normal traffic built from recent traffic when an attack is part of it, and how does this depend on attack duration?
+\end{itemize}
+
+% =====================================================================
+\section{Dataset}\label{sec:dataset}
+
+\subsection{Description}
+CIC-DDoS2019, from the Canadian Institute for Cybersecurity (UNB)~\cite{cicpage,sharafaldin}, combines benign traffic with DDoS attacks from real packet captures, recorded on two days: a training day with 12 attack types and a testing day with 7, one of them unseen in training~\cite{cicpage}. Benign traffic follows the profiles of 25 users over HTTP, HTTPS, FTP, SSH, and email~\cite{sharafaldin}. Flows were extracted with CICFlowMeter-V3 and are given as CSV files by attack type~\cite{cicpage,sharafaldin}. The training day has eight DrDoS reflection variants (DNS, LDAP, MSSQL, NetBIOS, NTP, SNMP, SSDP, UDP), plus SYN, TFTP, and UDPLag (a twelfth type, web DDoS, has negligible volume). Most attacks last 4--24 minutes, while TFTP lasts about 3~h~40~min and the testing-day SYN attack about 6~h~\cite{cicpage}. The short ones match the time pressure described in Section~\ref{sec:intro}; the long ones make it possible to study contamination (RQ3).
+
+\subsection{Data Volume and Structure}
+The 11 training-day files hold about 50,063,112 labeled flows: 56,863 benign (0.11\%) and 50,006,249 attack. Table~\ref{tab:sizes} gives the approximate file sizes. Each row has identifiers (Flow ID, IPs, ports, protocol, timestamp, duration), more than 80 statistical features (packet lengths, TCP flag counts, inter-arrival times, packet rates, down/up ratio), and a label.
+
+\begin{table}[H]
+\caption{Approximate Size of the Training-Day Files (KB)}
+\label{tab:sizes}
+\centering
+\footnotesize
+\begin{tabular}{lrlr}
+\toprule
+Attack & Size & Attack & Size \\
+\midrule
+DrDoS DNS & 149,800 & DrDoS SSDP & 158,471 \\
+DrDoS LDAP & 59,283 & DrDoS UDP & 192,994 \\
+DrDoS MSSQL & 192,615 & SYN & 65,782 \\
+DrDoS NetBIOS & 108,514 & TFTP & 1,104,287 \\
+DrDoS NTP & 118,055 & UDPLag & 18,727 \\
+DrDoS SNMP & 159,150 & \textbf{Total} & \textbf{2,327,678} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Data Quality and Preprocessing}
+The files contain null (NaN) and infinite values, zero-variance or redundant columns, and extreme class imbalance, so cleaning must remove invalid rows and constant columns. Identifiers should not be model inputs, because they describe the testbed and not the attack behavior, so a model could learn the setup instead of the attacks (some related work keeps addresses and ports as features~\cite{pandey}).
+
+\subsection{Why CIC-DDoS2019}
+(i)~Flows carry timestamps, so they can be replayed chronologically as a stream, which the problem requires. (ii)~It covers 11 attack types, both reflection-based and exploitation-based, short and long~\cite{cicpage}. (iii)~Ring et al.\ propose 15 properties for judging an intrusion-detection dataset, among them labeling, volume, duration, class balance, and recording environment~\cite{ring}. CIC-DDoS2019 is labeled, large enough for a throughput study, long enough to contain attacks of several hours, and recorded from real packet captures, but it is not balanced. By contrast, most of the detectors reviewed in Section~\ref{sec:related} use older or smaller datasets or their own simulations. (iv)~Its separate training and testing days allow an out-of-time evaluation. (v)~It is public and used by the closest related work~\cite{pandey,patil,ahmad}, so results are comparable. Its main limit is the reverse of a real network: benign traffic is synthetic and scarce (nearly 900 attack flows per benign one). Recall and FPR, computed within each class, are not distorted by this imbalance, but precision and the number of false alarms are, and with only 56,863 benign flows a realistic benign share cannot be restored without reusing them. Precision and alarm counts measured on this dataset must therefore be read with this limit in mind.
+
+% =====================================================================
+\section{Related Work}\label{sec:related}
+Research on DDoS detection is extensive, so we only include works related to at least one of our questions. A work qualifies if it detects attacks from flow or time-window statistics, runs on a streaming or distributed platform, or studies the cost of detection, how normal traffic is modeled, or how datasets are chosen. Fourteen works meet these criteria, and the gaps derived in Section~\ref{sec:discussion} refer to them. Thirteen are discussed here; the dataset survey of Ring et al.~\cite{ring} was already used in Section~\ref{sec:dataset} to justify our choice of data.
+
+We present the detectors from the most general to the closest to our problem (Fig.~\ref{fig:funnel}). We start with statistical detectors (Section~\ref{sec:stat}), continue with flow classifiers (Section~\ref{sec:clf}) and detectors on streaming platforms (Section~\ref{sec:stream}), and end with two-stage detectors (Section~\ref{sec:two}). A separate line, how normal traffic is modeled (Section~\ref{sec:normal}), supports RQ3.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\def\h{0.6}
+\foreach \i/\wt/\wb/\c/\tc/\t/\p in {
+  0/8.4/7.7/black!8/black/Statistical detectors/{Ganguly et al.},
+  1/7.7/7.0/black!22/black/Flow classifiers/{Sharafaldin et al., Awan et al.},
+  2/7.0/6.3/black!45/white/Detectors on streaming platforms/{Zhou et al., Yahyaoui et al., KS-DDoS, Ahmad et al.},
+  3/6.3/5.6/black!75/white/Two-stage detectors/{Idhammad et al., Banitalebi Dehkordi et al., DeepDDoS, Pandey \& Mishra}}{
+  \pgfmathsetmacro{\yt}{-\i*(\h+0.05)}
+  \pgfmathsetmacro{\yb}{\yt-\h}
+  \fill[\c] (-\wt/2,\yt) -- (\wt/2,\yt) -- (\wb/2,\yb) -- (-\wb/2,\yb) -- cycle;
+  \node[text=\tc,align=center,font=\scriptsize] at (0,\yt-\h/2) {\textbf{\t}\\[-2pt]{\tiny\p}};}
+\node[font=\scriptsize,align=center,draw=black!40,rounded corners=2pt,inner sep=2.5pt,text width=8.0cm] at (0,-3.0)
+ {\textbf{Supporting line:} modeling normal traffic (Sommer \& Paxson, Cretu et al.)};
+\end{tikzpicture}
+\caption{Organization of the reviewed detectors, from the most general (top) to the closest to our problem (bottom).}
+\label{fig:funnel}
+\end{figure}
+
+Not all works carry the same weight. Two-stage detectors, which address RQ1 most directly (Section~\ref{sec:two}), are analyzed in more detail. Among them, Pandey and Mishra~\cite{pandey} is the closest, because it uses our dataset, CIC-DDoS2019, and DeepDDoS~\cite{shi} is the closest in infrastructure, because it runs on Kafka and Spark. Next come the streaming detectors evaluated on CIC-DDoS2019~\cite{patil,ahmad}, which share our dataset and process traffic as a distributed stream, as our problem requires. Each of the remaining works contributes one specific piece and is discussed more briefly. Table~\ref{tab:comparison} compares the closest works.
+
+\subsection{Statistical Detection}\label{sec:stat}
+The first detectors do not learn from examples: they watch a few traffic statistics and raise an alarm when these change abruptly. Ganguly et al.~\cite{ganguly} focus on the SYN flood, an attack in which the attacker starts many TCP connections and never completes them. The victim stands out because it receives half-open connections from a very large number of distinct sources.
+
+Counting those sources for every destination of a large network is expensive: with 8 million source--destination pairs, storing them all takes about 96~MB. The authors therefore estimate them with a \emph{sketch}, a compact summary that gives an approximate value, takes about 2.3~MB, and processes each record in 40--60~$\mu$s. The summary also removes each connection once it completes. A surge of legitimate users, whose connections do complete, therefore does not accumulate, while a SYN flood does.
+
+The work shows that a detector can process each record with very little memory, which any lightweight real-time filter needs. Its limits, however, are clear. It is evaluated on synthetic data and measures the accuracy of the estimate, not how long the alarm takes. It also covers a single attack type, and it tells which destination is under attack but not which flows are malicious. Separating attack flows from legitimate ones requires a classifier.
+
+\subsection{Flow Classifiers}\label{sec:clf}
+This line trains machine-learning models that decide, flow by flow, whether traffic is an attack or benign. Sharafaldin et al.~\cite{sharafaldin} created CIC-DDoS2019 and evaluated four classical classifiers at telling each attack type apart. The results were modest (an F1 of 0.62 with random forest), and the cost was already noticeable: the random forest took more than 15~hours to train and classify the test set. Later works, which only separate attack from benign traffic, come close to 100\%~\cite{awan,pandey}.
+
+Awan et al.~\cite{awan} compare random forest and a neural network in scikit-learn and Spark ML on about 0.9 million records. The random forest exceeds 99.9\% accuracy in both libraries (the neural network reaches about 99\%), and Spark is faster. The experiment, however, processes the data at once (in batch, not as a stream), runs on a single machine, and even reports its times with units that do not match between the text and the tables.
+
+Neither work, however, measures what classification costs on a live, high-volume stream. Measuring and controlling that cost is what moves detection to streaming platforms.
+
+\subsection{Detection on Streaming Platforms}\label{sec:stream}
+Here detection runs on systems such as Kafka, Spark Streaming, or Flink, which process traffic as it arrives and spread the work over several machines.
+
+Zhou et al.~\cite{zhou} measure how much traffic Spark Streaming and Flink can sustain while computing indicators every second. To do so, they replay recorded traffic at a fixed rate and raise it until the system falls behind. Spark reaches about 3.2 million records per second and Flink about 360,000. The method is useful for us, but it has three limits. It measures only the computation of indicators, not the classification, which runs separately. Its latency excludes the time spent waiting for each window to close, so the real alarm arrives later than reported. And it reports only detected attacks, without saying how much legitimate traffic is wrongly flagged.
+
+Yahyaoui et al.~\cite{yahyaoui} report classification quality and speed in the same table, using Kafka with Flink or Spark. Two results are directly useful to us. Reducing the attributes from 115 to 6 makes decision trees about ten times faster with almost the same accuracy, although Naive Bayes loses 7\%; and moving to a faster laptop doubles throughput. The number of attributes is thus a cost lever, and the hardware must be fixed and reported. On the other hand, everything runs on a single node, only accuracy is reported, and the Flink--Spark comparison also mixes different languages and libraries.
+
+The next two works are the closest to us in this line, because they use our dataset and process traffic as a stream. KS-DDoS~\cite{patil} classifies every CIC-DDoS2019 flow into nine classes with Kafka Streams and reaches about 80\% accuracy. It claims to scale, but argues this with a theoretical calculation instead of measuring speed, latency, or memory. It also stores its own predictions to retrain the model, so a misclassified attack can end up becoming part of it. Ahmad et al.~\cite{ahmad} combine Kafka and Spark with several models and reach 95.2\% accuracy with XGBoost. Their evaluation, however, is not reliable:
+\begin{itemize}
+\item They attribute a rise in accuracy from 92\% to 95\% to Kafka and Spark, although the infrastructure does not change what a model predicts.
+\item Their accuracy and precision do not match their own confusion matrices; for logistic regression, the matrix gives 85.9\% accuracy while the text reports about 74\%.
+\item They use the destination port as a feature, which describes the capture setup rather than the attack.
+\end{itemize}
+
+Even in 2026, then, evaluations still rely on classification metrics without measuring cost. And throughout this line, all traffic goes through the classifier: spreading it over more machines distributes the cost but does not reduce it. Reducing it requires deciding which traffic not to analyze, which is the idea behind two-stage detection.
+
+\subsection{Two-Stage Detection: The Closest Works}\label{sec:two}
+In these detectors, a cheap first stage, usually statistical, decides which traffic goes on to a more accurate and more costly second stage (Fig.~\ref{fig:twostage}). This is the most direct way to reduce the cost raised by RQ1. The four works differ in two decisions: which traffic the first stage sends to the classifier, and how it defines what is normal.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.8mm]},
+  bx/.style={draw=black!70,rounded corners=2pt,align=center,inner sep=3pt,minimum height=0.95cm}]
+\node[bx,fill=black!6,text width=1.05cm] (t) {All\\traffic};
+\node[bx,fill=black!12,text width=1.65cm,right=0.45cm of t] (f) {\textbf{Stage 1}\\cheap statistic\\(e.g., entropy)};
+\node[bx,fill=black!70,text=white,text width=1.6cm,right=1.0cm of f] (c) {\textbf{Stage 2}\\classifier\\(costly)};
+\node[bx,text width=0.8cm,right=0.35cm of c,minimum height=0.6cm] (a) {Alarm};
+\draw[->,line width=1.6pt,black!55] (t) -- (f);
+\draw[->,line width=0.8pt] (f) -- node[above,font=\scriptsize] {selected} (c);
+\draw[->,line width=0.8pt] (c) -- (a);
+\draw[->,line width=0.8pt,black!55] (f.south) -- ++(0,-0.4) node[below,font=\scriptsize,align=center] {rest: not classified};
+\end{tikzpicture}
+\caption{Generic two-stage detector. The reviewed works differ in which traffic stage~1 selects and in how it defines normal.}
+\label{fig:twostage}
+\end{figure}
+
+Idhammad et al.~\cite{idhammad} send to the classifier only what looks abnormal. Every 2~minutes they measure the entropy of source and destination addresses and ports, which indicates how spread out traffic is across them. Only windows in which this measure leaves its normal range go on to a random forest, which avoids analyzing more than half of the data. They reach 99.54\% accuracy with 0.4\% false positives. The problem is that the normal range is fixed: it is computed once from the first six hours of the dataset, known to be attack-free, and never updated.
+
+Banitalebi Dehkordi et al.~\cite{banitalebi} make that range adaptive. The threshold is the mean of the previous periods plus a number of standard deviations, a simple form that is easy to compute in real time. Only periods that cross it reach the classifiers, which achieve 99.85\% accuracy. But the mean includes every past period, attack periods too, so a long attack ends up being part of normal. In addition, the parameters are tuned for each dataset until every attack is detected, which amounts to tuning on the evaluation data, and everything runs on a laptop.
+
+DeepDDoS~\cite{shi} applies the same cascade on Kafka and Spark Streaming, that is, as a distributed stream, but with two neural networks. The first watches the statistics of the last few seconds and, only when it raises an alarm, the second classifies each flow from its first packets. With windows longer than 5~s it reaches about 0.99 precision and recall, with a mean delay of 1.5~s. For us, its main contribution is showing that quality improves as more evidence is accumulated. The authors argue, without measuring it, that waiting for more packets would delay the alarm; this trade-off between evidence and delay is exactly what RQ1 seeks to measure. On the other hand, they claim that the cascade saves computation without measuring it, evaluate each stage separately, and report no false positives, and their delay is data-processing time rather than the time since the attack started.
+
+Pandey and Mishra~\cite{pandey} is the closest work, because it uses CIC-DDoS2019 and entropy over windows, but it inverts the hand-off. They group flows 40,000 at a time and declare windows with extreme entropy, those below the first or above the third quartile, to be attacks directly; only what looks legitimate goes on to a decision tree. Their thresholds have two problems. They are computed from the data of the whole day, information a real-time system does not have. And, by the way they are defined, they flag about half of the windows as attacks: the first stage is always right when it flags something, but it detects only half of the attacks. In addition, the tree uses addresses and ports as features, and it is trained and evaluated on the same day. The first response arrives after 15.9~s, but the whole process takes 105~s, longer than the tree alone (about 33~s), which the authors themselves acknowledge as a limitation.
+
+\subsection{Modeling Normal Traffic}\label{sec:normal}
+To detect an attack as an anomaly, one must first know what normal looks like. Sommer and Paxson~\cite{sommer} explain why this is especially hard in networks: normal traffic changes a lot, every false positive is expensive, and training data rarely represent the real network well. They also recall that attack-free training data are hard to find and that an attacker can gradually teach a system to accept malicious activity as benign, which is precisely the risk behind RQ3. Cretu et al.~\cite{cretu} confirm that real data usually contain attacks and propose a remedy: before data enter the model of normal, several small models, each trained on a short slice of the data, vote on whether they can be trusted. Their method, however, assumes that each attack occupies little time within the data; when an attack persists, they acknowledge that this local vote fails and resort to comparing models from several different networks.
+
+With this idea in mind, the four two-stage detectors fail in different ways:
+\begin{itemize}
+\item Idhammad et al.\ fix normal once, so they cannot follow legitimate change.
+\item Banitalebi Dehkordi et al.\ average the whole past, so a long attack enters normal.
+\item Pandey and Mishra use the data of the whole day, which does not exist in real time.
+\item DeepDDoS learns normal once, offline, and relies on an administrator to correct errors.
+\end{itemize}
+KS-DDoS, although not a two-stage detector, shows the opposite risk: since it retrains on its own predictions, any attack it misses starts teaching it what normal is.
+
+\begin{strip}
+\begin{minipage}{\textwidth}
+\centering
+\captionof{table}{Comparison of the Closest Related Work}
+\label{tab:comparison}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{>{\raggedright}p{2.0cm}>{\raggedright}p{1.7cm}>{\raggedright}p{2.25cm}>{\raggedright}p{1.9cm}>{\raggedright}p{2.1cm}>{\raggedright}p{2.15cm}>{\raggedright}p{1.55cm}>{\raggedright\arraybackslash}p{2.45cm}}
+\toprule
+Work & Data & First stage & Reaches the classifier & Platform & Cost measured & FPR reported & Reference of normal \\
+\midrule
+\multicolumn{8}{l}{\textit{Two-stage detectors}}\\
+Idhammad et al.~\cite{idhammad} & CIDDS-001 & Entropy of IPs/ports, 2-min windows & Abnormal windows & Python, one PC & Running time & Yes (0.4\%) & Fixed, from an attack-free period \\
+Banitalebi Dehkordi et al.~\cite{banitalebi} & ISCX, CTU-13 & Entropy per period, static or dynamic threshold & Suspicious periods & SDN controller, laptop & --- & Yes & Mean $+\,C_d\sigma$ of the whole past \\
+DeepDDoS~\cite{shi} & CIC-IDS2017 & LSTM on recent statistics & Flows after an alarm & Kafka + Spark Streaming & Processing delay only & No & Learned offline \\
+Pandey \& Mishra~\cite{pandey} & CIC-DDoS2019 & Entropy, 40k-flow windows & Windows judged legitimate & Pandas, Colab & Response time & No & Quartiles of the whole day \\
+\midrule
+\multicolumn{8}{l}{\textit{Streaming detectors without a filter}}\\
+Zhou et al.~\cite{zhou} & Own lab + simulated & None & All windows & Kafka + Spark Str./Flink, 5 nodes & Feature extraction only & No (TPR only) & --- \\
+Yahyaoui et al.~\cite{yahyaoui} & KDD99, N-BaIoT & None & All records & Kafka + Flink/Spark, 1 node & Classification throughput & No & --- \\
+KS-DDoS~\cite{patil} & CIC-DDoS2019 & None & All flows & Kafka Streams & Theoretical analysis & No & Retrains on its own predictions \\
+Ahmad et al.~\cite{ahmad} & CIC-DDoS2019 & None & All flows & Kafka + Spark & --- & As specificity & --- \\
+\bottomrule
+\end{tabular}
+\par\vspace{3pt}
+{\scriptsize\raggedright \textit{Cost measured}: what each work reports about cost; these measures differ in kind and are not comparable across rows. \textit{As specificity}: the work reports $1-\mathit{FPR}$ instead of the FPR.\par}
+\end{minipage}
+\vspace{6pt}
+\end{strip}
+
+
+% =====================================================================
+\section{Discussion}\label{sec:discussion}
+Table~\ref{tab:comparison} summarizes the closest works and reveals two things. Two-stage detection is not new~\cite{idhammad,banitalebi,shi,pandey}, and high accuracy is not the problem either: the works that separate attack from benign traffic report around 99\% or more~\cite{awan,idhammad,banitalebi,shi,pandey}, even if some of these figures are inflated by the evaluation flaws listed below. Telling attack types apart is harder~\cite{sharafaldin,patil}, but it is not what a timely alarm requires. What remains open is one gap per research question.
+
+\emph{Gap 1: how much is lost by analyzing less has not been measured (RQ1).} Each two-stage work tests a single configuration. We know that a filter can avoid more than half of the analysis~\cite{idhammad} and that more evidence improves quality~\cite{shi}, but none of the reviewed works measures how much the alarm is delayed by waiting for that evidence, nor how detection and false positives degrade as the filter lets less traffic through. The direction of the hand-off also matters. If the classifier checks what looks legitimate~\cite{pandey}, the saving exists only because 99.9\% of CIC-DDoS2019 traffic is attack traffic. In a real network, where almost everything is legitimate, almost everything would still go through the classifier.
+
+\emph{Gap 2: two-stage detection has not been measured on a distributed system (RQ2).} The two-stage works run on a single machine~\cite{idhammad,banitalebi,pandey} or do not measure the cost of their cascade~\cite{shi}. The streaming works measure only indicator computation~\cite{zhou} or a classifier on a single node~\cite{yahyaoui}, and those using CIC-DDoS2019 measure only classification~\cite{patil,ahmad}. None of the reviewed works measures the speed, delay, and memory of a distributed two-stage detector as traffic grows.
+
+\emph{Gap 3: the reference of normal is not protected from the attack itself (RQ3).} As Section~\ref{sec:normal} showed, every reference of normal in the closest works is either fixed, and cannot follow legitimate change, built from data that a real-time system does not have, or exposed to the attack itself (Table~\ref{tab:comparison}); the last case is the risk Sommer and Paxson warn about~\cite{sommer}. Contamination has been studied for offline training data~\cite{cretu}, and persistent attacks are precisely the ones that this remedy cannot handle with the data of a single network. It remains to be studied in a real-time system exposed to an attack that lasts hours, such as the TFTP (3~h~40~min) and SYN (6~h) attacks in CIC-DDoS2019~\cite{cicpage}.
+
+\emph{What this implies for our evaluation.} The evaluation flaws we found in these works also tell us how we should evaluate ours:
+\begin{itemize}
+\item Measure delay from the first attack record, not from when the window closes~\cite{zhou,shi}.
+\item Report false positives, not only accuracy or detected attacks~\cite{zhou,yahyaoui,shi}.
+\item Raise the load until the system falls behind~\cite{zhou}, with fixed and reported hardware~\cite{yahyaoui}.
+\item Do not use addresses or ports as features~\cite{pandey,ahmad}.
+\item Train on one day and evaluate on another, not on the same one~\cite{pandey}.
+\end{itemize}
+
+% =====================================================================
+\section{Direction of the Solution}\label{sec:solution}
+The three gaps above set the direction for the next stage of this work, which will follow three principles:
+\begin{itemize}
+\item A lightweight filter will decide which traffic goes on to a classifier, in the same direction as Idhammad et al.~\cite{idhammad}: only suspicious traffic. How much traffic it lets through is precisely what we will study (RQ1).
+\item The detector will run and be measured on a distributed streaming platform, such as Kafka and Spark, following the evaluation practices above (RQ2).
+\item The reference of normal will be protected from the attack: traffic judged to be an attack will not enter it, following the idea of Cretu et al.~\cite{cretu} that data must be vetted before they shape the model of normal (RQ3).
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion}\label{sec:conclusion}
+Early DDoS detection on a high-volume flow stream must balance delay, false positives, and missed attacks against the cost of keeping up with the traffic in bounded memory. The reviewed work shows that accuracy is largely solved, at least for separating attack from benign traffic, but leaves three questions open: how much quality is lost as the analysis is reduced, how a two-stage detector behaves on a distributed system as traffic grows, and whether a reference of normal traffic stays reliable during a long attack. CIC-DDoS2019, with its long attacks and separate days, allows all three to be studied, and they guide the next stage of this work.
+
+\begin{thebibliography}{99}
+\bibitem{mirkovic} J. Mirkovic and P. Reiher, ``A taxonomy of DDoS attack and DDoS defense mechanisms,'' \textit{ACM SIGCOMM Comput. Commun. Rev.}, vol. 34, no. 2, pp. 39--53, 2004.
+\bibitem{cloudflare} Cloudforce One, ``Cloudflare DDoS threat report for H1 2026,'' Cloudflare, Aug. 2026. [Online]. Available: https://blog.cloudflare.com/ddos-threat-report-2026-h1/
+\bibitem{cicpage} Canadian Institute for Cybersecurity, ``DDoS 2019 dataset,'' Univ. of New Brunswick. [Online]. Available: https://www.unb.ca/cic/datasets/ddos-2019.html
+\bibitem{pandey} N. Pandey and P. K. Mishra, ``Devising a hybrid approach for near real-time DDoS detection in IoT,'' \textit{Comput. Electr. Eng.}, vol. 118, Art. 109448, 2024.
+\bibitem{awan} M. J. Awan \textit{et al.}, ``Real-time DDoS attack detection system using big data approach,'' \textit{Sustainability}, vol. 13, no. 19, Art. 10743, 2021.
+\bibitem{idhammad} M. Idhammad, K. Afdel, and M. Belouch, ``Detection system of HTTP DDoS attacks in a cloud environment based on information theoretic entropy and random forest,'' \textit{Secur. Commun. Netw.}, vol. 2018, Art. 1263123, 2018.
+\bibitem{banitalebi} A. Banitalebi Dehkordi, M. Soltanaghaei, and F. Z. Boroujeni, ``The DDoS attacks detection through machine learning and statistical methods in SDN,'' \textit{J. Supercomput.}, vol. 77, pp. 2383--2415, 2021.
+\bibitem{shi} Z. Shi, J. Li, and C. Wu, ``DeepDDoS: Online DDoS attack detection,'' in \textit{Proc. IEEE Global Commun. Conf. (GLOBECOM)}, 2019.
+\bibitem{sommer} R. Sommer and V. Paxson, ``Outside the closed world: On using machine learning for network intrusion detection,'' in \textit{Proc. IEEE Symp. Security and Privacy}, 2010, pp. 305--316.
+\bibitem{sharafaldin} I. Sharafaldin, A. H. Lashkari, S. Hakak, and A. A. Ghorbani, ``Developing realistic distributed denial of service (DDoS) attack dataset and taxonomy,'' in \textit{Proc. IEEE Int. Carnahan Conf. Security Technology (ICCST)}, 2019, pp. 1--8.
+\bibitem{behal} S. Behal, K. Kumar, and M. Sachdeva, ``Characterizing DDoS attacks and flash events: Review, research gaps and future directions,'' \textit{Comput. Sci. Rev.}, vol. 25, pp. 101--114, 2017.
+\bibitem{cretu} G. F. Cretu, A. Stavrou, M. E. Locasto, S. J. Stolfo, and A. D. Keromytis, ``Casting out demons: Sanitizing training data for anomaly sensors,'' in \textit{Proc. IEEE Symp. Security and Privacy}, 2008, pp. 81--95.
+\bibitem{ring} M. Ring, S. Wunderlich, D. Scheuring, D. Landes, and A. Hotho, ``A survey of network-based intrusion detection data sets,'' \textit{Comput. Secur.}, vol. 86, pp. 147--167, 2019.
+\bibitem{patil} N. V. Patil, C. Rama Krishna, and K. Kumar, ``KS-DDoS: Kafka streams-based classification approach for DDoS attacks,'' \textit{J. Supercomput.}, vol. 78, no. 6, pp. 8946--8976, 2022.
+\bibitem{ahmad} J. Ahmad \textit{et al.}, ``DDoS attacks detection and prevention on real-time streaming data using machine learning methods with Kafka and Apache Spark,'' \textit{IEEE Access}, vol. 14, pp. 84163--84175, 2026.
+\bibitem{ganguly} S. Ganguly, M. Garofalakis, R. Rastogi, and K. Sabnani, ``Streaming algorithms for robust, real-time detection of DDoS attacks,'' in \textit{Proc. 27th IEEE Int. Conf. Distributed Computing Systems (ICDCS)}, 2007.
+\bibitem{zhou} B. Zhou, J. Li, Y. Ji, and M. Guizani, ``Online Internet traffic monitoring and DDoS attack detection using big data frameworks,'' in \textit{Proc. 14th Int. Wireless Commun. Mobile Comput. Conf. (IWCMC)}, 2018, pp. 1507--1512.
+\bibitem{yahyaoui} A. Yahyaoui, H. Lakhdhar, T. Abdellatif, and R. Attia, ``Machine learning based network intrusion detection for data streaming IoT applications,'' in \textit{Proc. 21st ACIS Int. Winter Conf. Softw. Eng., Artif. Intell., Netw. Parallel/Distrib. Comput. (SNPD-Winter)}, 2021, pp. 51--56.
+\end{thebibliography}
+
+\end{document}

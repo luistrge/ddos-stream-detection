@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make:*)", "Bash(uv:*)", "Bash(uv run:*)", "Bash(pytest:*)", "Bash(ruff:*)",
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git add:*)", "Bash(git commit:*)",
+      "Bash(git checkout:*)", "Bash(git switch:*)", "Bash(git branch:*)", "Bash(git merge:*)", "Bash(git tag:*)",
+      "Bash(git push origin:*)", "Bash(git pull:*)", "Bash(git fetch:*)",
+      "Bash(gh pr:*)", "Bash(gh run:*)", "Bash(gh repo view:*)",
+      "Bash(docker compose:*)", "Bash(docker stats:*)", "Bash(docker ps:*)", "Bash(docker logs:*)",
+      "Bash(tectonic:*)"
+    ],
+    "deny": [
+      "Read(./.env)", "Read(./.env.*)",
+      "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(git push origin --force:*)",
+      "Bash(rm -rf data:*)", "Bash(rm -rf ./data:*)", "Bash(rm -r data:*)", "Bash(rm -rf data/:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {"matcher": "Write|Edit|MultiEdit|NotebookEdit",
+       "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard_paths.sh"}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "Write|Edit|MultiEdit",
+       "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post_edit_py.sh", "timeout": 180}]}
+    ]
+  }
+}
