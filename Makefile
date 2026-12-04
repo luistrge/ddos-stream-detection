@@ -23,13 +23,13 @@ data:            ## CSV (data/raw zips) -> Parquet (data/processed)
 sim:             ## make sim CONFIG=experiments/configs/x.yaml
 	$(PY) -m ddos.run $(CONFIG)
 
-up:
-	docker compose up -d --build
+up:            ## WORKERS=N for more workers
+	docker compose up -d --build --scale spark-worker=$(or $(WORKERS),1)
 down:
 	docker compose down -v
 
-stream:          ## make stream CONFIG=experiments/configs/stream_x.yaml
-	$(PY) -m streaming.bench $(CONFIG)
+stream:          ## make stream CONFIG=experiments/configs/stream_x.yaml (job inside spark-driver)
+	docker compose exec spark-driver /opt/spark/bin/spark-submit --master spark://spark-master:7077 /app/streaming/job.py --config /app/$(CONFIG)
 
 figures:
 	$(PY) -m ddos.figures

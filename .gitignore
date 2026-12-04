@@ -35,3 +35,4 @@ spark-warehouse/
 checkpoints/
 metastore_db/
 derby.log
+results/runs/smoke/
