@@ -1,0 +1,36 @@
+# data and large artifacts
+data/
+refs/*.pdf
+refs/**/*.pdf
+results/runs/**/predictions*
+results/runs/**/*.parquet
+results/runs/**/model*.txt
+models/
+*.parquet
+*.zip
+# envs
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.env
+.env.*
+# LaTeX aux
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.toc
+# OS
+.DS_Store
+# spark/kafka local state
+spark-warehouse/
+checkpoints/
+metastore_db/
+derby.log
