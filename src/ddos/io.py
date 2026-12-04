@@ -162,9 +162,9 @@ def main() -> None:
     ap.add_argument("--no-dedupe", action="store_true")
     a = ap.parse_args()
     raw, interim, out = Path(a.raw), Path(a.interim), Path(a.out)
-    csvs = extract(raw, interim)
-    if not csvs:  # already-extracted CSVs
-        csvs = sorted((interim / "csv").glob("*/*.csv"))
+    csvs = sorted(raw.glob("*/*.csv"))  # already-extracted CSVs in data/raw/<day>/ (read in place)
+    if not csvs:
+        csvs = extract(raw, interim)
     report: dict = {"files": [], "days": {}}
     for c in csvs:
         day = c.parent.name

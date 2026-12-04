@@ -11,5 +11,13 @@ linked to run ids.
 6. Memory — _pending_
 7. Offline ↔ streaming equivalence — _pending_
 8. Metric definitions — see METRICS.md
-9. Data integrity — _pending_
+9. **Data integrity.** *What:* (a) 01-12 counts match the paper exactly (50,063,112 / 56,863 benign /
+   50,006,249 attack), but the paper's Table I file sizes do not match the CSVs (paper total 2,327,678 KB,
+   measured 21,787,966 KB; per-file ratios 6–15×). (b) 03-11 has 482,799 exact duplicate rows across files
+   (4,404 benign); after removal the test stream has 19,881,726 rows, 52,561 benign. (c) Labels span whole
+   file slices: each attack label has a short flood plus long low-rate "trickle" phases; the "long" TFTP
+   and Syn attacks are ~30 min and ~9 min floods followed by hours of trickle. *Mitigation:* Table I is
+   replaced by measured sizes in the final paper; duplicates removed and reported; episodes defined as
+   flood phases (D-009), trickle recall reported separately. *Cannot resolve:* what the trickle records
+   are (the dataset's labeling rule is IP/time based); we report but do not relabel them.
 10. Reproducibility — _pending_

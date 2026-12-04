@@ -76,3 +76,37 @@ def episodes(df: pl.DataFrame, gap: float = 60.0, min_flows: int = 50, t_col: st
         .sort("t_a")
     )
     return ep
+
+
+def flood_intervals(df: pl.DataFrame, min_per_min: int = 1000, merge_gap_min: int = 2,
+                    t_col: str = "t") -> pl.DataFrame:
+    """Flood phases per attack label from the REAL (unsampled) day: maximal runs of minutes in which the
+    label has >= `min_per_min` records, merging runs separated by <= `merge_gap_min` quiet minutes.
+    Returns label, lo, hi (stream-time interval [lo, hi) in s). Ground truth only (offline)."""
+    m = (
+        df.filter(pl.col("y") == 1)
+        .with_columns((pl.col(t_col) // 60).cast(pl.Int64).alias("m"))
+        .group_by(["label", "m"]).len()
+        .filter(pl.col("len") >= min_per_min)
+        .sort(["label", "m"])
+        .with_columns((pl.col("m").diff().over("label").fill_null(1) > merge_gap_min + 1)
+                      .cast(pl.Int32).cum_sum().over("label").alias("run"))
+    )
+    return (m.group_by(["label", "run"]).agg((pl.col("m").min() * 60).alias("lo"),
+                                             ((pl.col("m").max() + 1) * 60).alias("hi"))
+            .with_columns(pl.col("label").cast(pl.Utf8)).drop("run").sort("lo"))
+
+
+def episodes_in(df: pl.DataFrame, intervals: pl.DataFrame, t_col: str = "t") -> pl.DataFrame:
+    """Episodes of a (possibly scenario-thinned) stream restricted to given flood intervals:
+    t_a = first attack record of the label inside [lo, hi), t_e = last one. Same schema as `episodes`."""
+    rows = []
+    a = df.filter(pl.col("y") == 1).select(pl.col("label").cast(pl.Utf8), t_col, "t_start")
+    for r in intervals.iter_rows(named=True):
+        x = a.filter((pl.col("label") == r["label"]) & (pl.col(t_col) >= r["lo"]) & (pl.col(t_col) < r["hi"]))
+        if x.height:
+            rows.append({"label": r["label"], "ep": len(rows), "t_a": float(x[t_col].min()),
+                         "t_a_start": float(x["t_start"].min()), "t_e": float(x[t_col].max()),
+                         "n_flows": x.height, "minor": False})
+    return pl.DataFrame(rows, schema={"label": pl.Utf8, "ep": pl.Int64, "t_a": pl.Float64, "t_a_start": pl.Float64,
+                                      "t_e": pl.Float64, "n_flows": pl.Int64, "minor": pl.Boolean})

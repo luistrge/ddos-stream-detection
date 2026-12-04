@@ -3,6 +3,7 @@ data/
 refs/*.pdf
 refs/**/*.pdf
 results/runs/**/predictions*
+results/runs/**/*.jsonl
 results/runs/**/*.parquet
 results/runs/**/model*.txt
 models/

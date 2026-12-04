@@ -62,6 +62,15 @@ class DetectorConfig:
 
 
 class Detector:
+    """Sequential detector. Contract (shared by simulator and Spark):
+
+    - `decide(k, x)` for consecutive k; all windows of an epoch may be decided before any is closed
+      (the reference only changes at epoch ends), but the first window of a new epoch may only be
+      decided after every window of the previous epoch has been closed.
+    - `needs_classifier(k)` tells whether window k's flows must be classified.
+    - `close(k, n_pred_attack, x_sanitized, x_all)` in the same order as `decide`.
+    """
+
     def __init__(self, cfg: DetectorConfig, all_stats: tuple = WINDOW_STATS):
         self.cfg = cfg
         self.idx = np.array([all_stats.index(s) for s in cfg.stats])
@@ -70,9 +79,9 @@ class Detector:
                              policy=cfg.policy, max_freeze_epochs=cfg.max_freeze_epochs)
         self.wpe = int(round(cfg.epoch / cfg.w))  # windows per epoch
         self.cusum = 0.0
-        self._k: int | None = None
-        self._flag = False
-        self._score = 0.0
+        self._last_decided: int | None = None
+        self._last_closed: int | None = None
+        self._pending: dict[int, tuple[bool, float, bool]] = {}
 
     # ------------------------------------------------------------------------------------------
     @property
@@ -83,13 +92,13 @@ class Detector:
         c = self.cfg
         if c.score == "static":
             return float(np.expm1(x[0]))  # rate in flows/s
-        z = self.ref.zscores(x)[self.idx]
+        zall = self.ref.zscores(x)
+        if c.score == "rate_z":
+            return float(zall[0]) if not np.isnan(zall[0]) else 0.0
+        z = zall[self.idx]
         z = np.where(self.one_sided, z, np.abs(z))
         z = z[~np.isnan(z)]
         zmax = float(z.max()) if z.size else 0.0
-        if c.score == "rate_z":
-            zr = self.ref.zscores(x)[0]
-            return float(zr) if not np.isnan(zr) else 0.0
         if c.score == "cusum":
             self.cusum = max(0.0, self.cusum + zmax - c.cusum_k)
             return self.cusum
@@ -97,43 +106,45 @@ class Detector:
 
     def decide(self, k: int, x_all: np.ndarray) -> bool:
         """Stage 1 for closed window k. Returns True if the window is flagged (suspicious/extreme)."""
-        if self._k is not None and k != self._k + 1:
-            raise ValueError(f"windows must be consecutive: got {k} after {self._k}")
-        self._k = k
-        self._warm = self.warm
+        if self._last_decided is not None and k != self._last_decided + 1:
+            raise ValueError(f"windows must be consecutive: got {k} after {self._last_decided}")
+        if k % self.wpe == 0 and self._last_decided is not None and self._last_closed != k - 1:
+            raise ValueError(f"epoch boundary at window {k}: previous epoch not fully closed")
+        self._last_decided = k
+        warm = self.warm
         s = self.score(x_all)
-        self._score = s
-        if not self._warm and self.cfg.score != "static":
-            self._flag = True  # fail-open during warm-up
-        else:
-            self._flag = s > self.cfg.theta
-        return self._flag
+        flag = True if (not warm and self.cfg.score != "static") else bool(s > self.cfg.theta)
+        self._pending[k] = (flag, s, warm)  # fail-open during warm-up
+        return flag
 
-    def needs_classifier(self) -> bool:
+    def needs_classifier(self, k: int | None = None) -> bool:
+        k = self._last_decided if k is None else k
+        flag = self._pending[k][0]
         m = self.cfg.mode
         if m == "classify_all":
             return True
         if m == "two_stage":
-            return self._flag
+            return flag
         if m == "inverted":
-            return not self._flag
+            return not flag
         return False
 
     def close(self, k: int, n_pred_attack: int | None, x_sanitized: np.ndarray | None,
               x_all: np.ndarray) -> dict:
         """Alarm decision and reference admission for window k. Returns the window decision."""
-        assert k == self._k
-        c, f = self.cfg, self._flag
-        sent = self.needs_classifier()
+        if self._last_closed is not None and k != self._last_closed + 1:
+            raise ValueError(f"close out of order: {k} after {self._last_closed}")
+        c = self.cfg
+        sent = self.needs_classifier(k)
+        f, s, warm = self._pending.pop(k)
+        self._last_closed = k
         if c.mode == "filter_only" or (c.mode == "inverted" and f):
             alarm, label_all = f, f
         else:
             alarm, label_all = bool(sent and (n_pred_attack or 0) >= c.alarm_min), False
         judged = f if c.protect_on == "flag" else alarm
-        if c.mode == "classify_all" and c.protect_on == "flag":
-            judged = f  # routing ignores the flag, protection still uses it
-        self.ref.offer(x_all, judged_attack=judged and self._warm, x_sanitized=x_sanitized if sent else None)
+        self.ref.offer(x_all, judged_attack=judged and warm, x_sanitized=x_sanitized if sent else None)
         if (k + 1) % self.wpe == 0:
             self.ref.end_epoch()
-        return {"k": k, "score": self._score, "flag": f, "sent": sent, "alarm": alarm,
-                "label_all": label_all, "warm": self._warm}
+        return {"k": k, "score": s, "flag": f, "sent": sent, "alarm": alarm, "label_all": label_all,
+                "warm": warm}

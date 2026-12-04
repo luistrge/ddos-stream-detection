@@ -39,6 +39,11 @@ FORBIDDEN = frozenset(
         "day",
         "source_file",
         "copy",
+        "row_hash",
+        "date",
+        "k",
+        "p",
+        "pred",
     }
 )
 

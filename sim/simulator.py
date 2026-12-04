@@ -81,7 +81,7 @@ def run_detector(W: pl.DataFrame, cfg: DetectorConfig, all_stats: tuple, entropy
     t0 = time.process_time()
     for i, k in enumerate(W["k"].to_list()):
         det.decide(k, X[i])
-        sent = det.needs_classifier()
+        sent = det.needs_classifier(k)
         rows.append(det.close(k, int(npred[i]) if sent else None, Xs[i] if sent else None, X[i]))
     cpu = time.process_time() - t0
     dec = pl.DataFrame(rows).drop("k")

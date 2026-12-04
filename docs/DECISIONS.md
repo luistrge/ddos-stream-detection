@@ -21,6 +21,58 @@ Format: **what** was decided · **alternatives discarded** · **why**.
 - Why: Spark 3.5 supports Java 17; keeps the equivalence test runnable without Docker.
 
 ## D-004 Raw data acquisition by the user
-- What: the CIC download page requires a registration form; the user downloads `CSV-01-12.zip` and
-  `CSV-03-11.zip` into `data/raw/`. Development proceeds on synthetic fixtures meanwhile.
+- What: the CIC download page requires a registration form; the user downloaded the two CSV sets and
+  placed them already extracted in `data/raw/01-12/` and `data/raw/03-11/`; ingestion reads them in place
+  (read-only). Development proceeded on synthetic fixtures meanwhile.
 - Discarded: scripting around the form (not appropriate: the form is the provider's access condition).
+
+## D-005 Stream time = record availability time (flow start + flow duration)
+- What: records are replayed in order of `t = Timestamp + Flow Duration` (seconds since midnight).
+  D is measured from the arrival of the first attack record (`t_a`); `D_start` (from the earliest flow
+  start of the episode) is also reported.
+- Discarded: ordering by `Timestamp` (flow start) — a flow record cannot exist before the flow ends
+  (CICFlowMeter exports at flow end/timeout), so start-ordering would let the detector see the future.
+- Why: causality of the online path (Sec. II-A: a decision at t uses only records with t_i ≤ t).
+
+## D-006 `Protocol` and `Inbound` excluded from per-flow features
+- What: forbidden set = addresses, ports, Flow ID, Timestamp, Protocol, Inbound, SimillarHTTP, index.
+- Discarded: keeping Protocol (it is part of the 5-tuple the paper lists among identifiers); Inbound is
+  derived from the testbed addressing.
+- Why: Limitation 1 (learn the attack, not the testbed); conservative reading of the paper's Sec. III-C.
+
+## D-007 Cleaning: keep every row; ±inf → null; constant columns dropped; exact duplicates removed
+- What: rows with NaN/inf are kept (a live stream contains them); ±inf (Flow Bytes/s, Flow Packets/s,
+  where duration = 0) become null; LightGBM handles nulls natively, tree uses −1, logistic regression
+  median imputation. Constant columns are computed on the fitting period only. Exact duplicate rows
+  (identical in every column incl. Flow ID and timestamp) appearing in more than one file are removed
+  once; counts are reported in DATA_REPORT.md.
+- Discarded: dropping invalid rows (removes attack records from the stream, biasing R and D).
+- Why: the detector must run on the stream as it arrives.
+
+## D-008 Window filter on non-identifier statistics; address entropy only as ablation
+- What: window vector = log1p(rate) + window means of log1p(fwd packets, bwd packets, fwd bytes,
+  duration, average packet size) and SYN share. Score = max z (one-sided for rate) against an EWMA
+  reference updated per epoch; alternatives CUSUM, rate-only z, static rate threshold.
+- Discarded: address/port entropy as the main signal (Idhammad, Pandey): it can learn the testbed
+  (attackers and victims are a handful of fixed IPs in CIC-DDoS2019).
+- Why: Limitation 1; the entropy variant is kept as an ablation to measure what it adds.
+
+## D-009 Episodes = flood phases (≥1000 records/min of the label), not label spans
+- What: ground-truth episodes are the minutes where a label has ≥1000 records/min (≈10× the median
+  benign records/min) merged across ≤2 quiet minutes; D is measured from the first record of the flood
+  phase. Attack-labeled records outside floods ("trickle") count in per-flow recall and are reported
+  separately.
+- Discarded: label spans (gap-based). In CIC-DDoS2019 each label spans its whole file slice (e.g.
+  DrDoS_NTP labeled from 09:17 while its flood is 10:36–10:48; TFTP labeled 13:34–17:16 but 20.07M of
+  20.08M records fall in 13:34–14:05; 03-11 Syn 11:28–17:36 but 4.41M of 4.41M in 11:29–11:37 + a 6 h
+  trickle of ~10 records/min). D from label onset would measure the labeling rule, not the detector.
+- Why: D must refer to the attack's onset as visible in the traffic; the threshold is fixed a priori
+  from the benign rate and reported (`results/tables/per_minute_*.csv`).
+
+## D-010 Temporal split of 01-12 at 12:36:58 (t = 45418 s)
+- What: train = records with t < 45418 (NTP, DNS, LDAP, MSSQL, NetBIOS, SNMP, SSDP floods + benign);
+  validation = t ≥ 45418 (UDP, UDP-lag, WebDDoS, Syn, TFTP + benign). Final models refit on all 01-12.
+- Discarded: random split (leaks near-duplicate flows across sets); split inside a flood.
+- Why: out-of-time validation that also contains attack types unseen in training (Syn, TFTP, UDP-lag),
+  mirroring the test day's unseen Portmap. TFTP being in validation keeps the RQ3 TFTP study
+  out-of-sample with the split model.
