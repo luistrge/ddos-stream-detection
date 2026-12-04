@@ -9,7 +9,32 @@ import numpy as np
 import polars as pl
 
 from .classifier import Classifier, ClfSpec, training_sample
-from .schema import model_feature_columns
+from .schema import TCP_FINGERPRINT, model_feature_columns
+
+EXPERIMENTS_LOG = Path("docs/EXPERIMENTS.md")
+
+
+def data_fingerprint(day: str) -> dict:
+    r = scan_day(day).select(pl.len().alias("n"), pl.col("rid").max().alias("rid_max"),
+                             pl.col("t").sum().alias("t_sum")).collect().row(0, named=True)
+    return {"n": int(r["n"]), "rid_max": int(r["rid_max"]), "t_sum": round(float(r["t_sum"]), 3)}
+
+
+def log_test_access(run_id: str, what: str) -> None:
+    """Append an automatic [TEST-DAY ACCESS] line to the experiment log (audit F8)."""
+    with open(EXPERIMENTS_LOG, "a") as f:
+        f.write(f"\n- **[TEST-DAY ACCESS]** run `{run_id}`: {what}\n")
+
+
+def check_test_access(cfg: dict, run, day: str, what: str) -> None:
+    if day == cfg.get("test_day", "03-11"):
+        if not cfg.get("frozen", False):
+            raise RuntimeError("test-day access requires `frozen: true` in the config")
+        log_test_access(run.id, what)
+
+
+def _hash_features(lf: pl.LazyFrame, feats: list[str]) -> pl.LazyFrame:
+    return lf.select(pl.struct([pl.col(c).fill_null(-1.0) for c in feats]).hash(seed=3).alias("h"))
 
 PROCESSED = Path("data/processed")
 PREDS = Path("data/interim/preds")
@@ -38,7 +63,8 @@ def _binary_metrics(y: np.ndarray, pred: np.ndarray) -> dict:
             "balanced_acc": (R + 1 - fpr) / 2 if A and B else float("nan")}
 
 
-def predict_day(clf: Classifier, day: str, out: Path | None, where: pl.Expr | None = None) -> pl.DataFrame:
+def predict_day(clf: Classifier, day: str, out: Path | None, where: pl.Expr | None = None,
+                out_meta: dict | None = None) -> pl.DataFrame:
     """Predict p for every record of a day (optionally filtered), part file by part file (bounded memory)."""
     parts = []
     for f in sorted((PROCESSED / day).glob("part-*.parquet")):
@@ -52,6 +78,9 @@ def predict_day(clf: Classifier, day: str, out: Path | None, where: pl.Expr | No
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
         res.select("rid", "p").write_parquet(out)
+        meta = {"model": clf.spec.name, "features": clf.features, "threshold": clf.spec.threshold,
+                "day": day, "data": data_fingerprint(day), **(out_meta or {})}
+        out.with_suffix(".json").write_text(json.dumps(meta, indent=1))
     return res
 
 
@@ -85,7 +114,12 @@ def classifier(cfg: dict, run) -> dict:
     run.log.info(f"{len(feats)} features ({len(const)} constant dropped: {const})")
     sample = training_sample(fit_lf, cfg.get("per_label", 200_000), seed)
     run.log.info(f"training sample: {sample.height} rows, benign={int((sample['y'] == 0).sum())}")
-    out = {"features": feats, "constant_dropped": const, "train_rows": sample.height, "models": {}}
+    out = {"features": feats, "constant_dropped": const, "train_rows": sample.height, "models": {},
+           "t_split": t_split, "final": final}
+    seen = None
+    if not final:  # feature vectors present in the training period (audit F4)
+        seen = _hash_features(fit_lf, feats).unique().collect(engine="streaming")["h"]
+        run.log.info(f"distinct training feature vectors: {len(seen)}")
     ranking = None
     for m in cfg["models"]:
         fsel = m.get("features", "all")
@@ -96,6 +130,8 @@ def classifier(cfg: dict, run) -> dict:
                 ranking = [feats[i] for i in np.argsort(-gain)]
                 out["gain_ranking"] = ranking
             use = ranking[: int(fsel[3:])]
+        elif fsel == "no_tcpfp":
+            use = [c for c in feats if c not in TCP_FINGERPRINT]
         else:
             use = feats
         spec = ClfSpec(m["name"], m["kind"], m.get("params", {}), use, m.get("threshold", 0.5))
@@ -104,19 +140,33 @@ def classifier(cfg: dict, run) -> dict:
         clf.save(MODELS / tag)
         cost = clf.inference_cost(sample.sample(min(200_000, sample.height), seed=seed))
         res_m = {"features": use, "cost": cost, "model_path": str(MODELS / tag)}
+        if spec.kind == "lgbm":
+            g = clf.model.booster_.feature_importance("gain")
+            res_m["top_gain"] = {use[i]: float(g[i] / g.sum()) for i in np.argsort(-g)[:5]}
+        meta = {"run_id": run.id, "t_split": t_split, "final": final}
         if final:
             test_day = cfg.get("test_day", "03-11")
-            res = predict_day(clf, test_day, PREDS / tag / f"{test_day}.parquet" if cfg.get("write_preds") else None)
+            check_test_access(cfg, run, test_day, f"final classifier {m['name']} evaluated on {test_day}")
+            res = predict_day(clf, test_day, PREDS / tag / f"{test_day}.parquet" if cfg.get("write_preds") else None,
+                              out_meta=meta)
             res_m["test"] = _eval_preds(res, spec.threshold)
-            if cfg.get("write_preds"):
-                predict_day(clf, day, PREDS / tag / f"{day}.parquet")
+            # final models are fitted on all of the training day: never write in-sample train-day preds (F1)
         else:
             res = predict_day(clf, day, None, where=pl.col("t") >= t_split)
             res_m["val"] = _eval_preds(res, spec.threshold)
+            vlf = scan_day(day).filter(pl.col("t") >= t_split)
+            hv = pl.concat([vlf.select("rid").collect(), _hash_features(vlf, feats).collect()], how="horizontal")
+            rj = res.join(hv, on="rid", how="inner")
+            assert rj.height == res.height
+            rj = rj.with_columns((~pl.col("h").is_in(seen)).alias("novel"))
+            rn = rj.filter(pl.col("novel"))
+            res_m["val_novel"] = _binary_metrics(rn["y"].to_numpy(), rn["p"].to_numpy() >= spec.threshold)
+            res_m["val_novel"]["share_novel_attack"] = float(rj.filter(pl.col("y") == 1)["novel"].mean())
+            res_m["val_novel"]["share_novel_benign"] = float(rj.filter(pl.col("y") == 0)["novel"].mean())
             if cfg.get("write_preds"):
-                predict_day(clf, day, PREDS / tag / f"{day}.parquet")
-        run.log.info(f"{m['name']}: {json.dumps({k: v for k, v in res_m.items() if k in ('cost',)})} "
-                     f"{ {k: res_m.get('val', res_m.get('test'))[k] for k in ('R', 'FPR', 'balanced_acc')} }")
+                predict_day(clf, day, PREDS / tag / f"{day}.parquet", out_meta=meta)
+        r = res_m.get("val", res_m.get("test"))
+        run.log.info(f"{m['name']}: cost={cost['cpu_s_per_1e6']:.3f} R={r['R']:.4f} FPR={r['FPR']:.6f}")
         out["models"][m["name"]] = res_m
     return out
 
@@ -135,6 +185,8 @@ def load_stream(day: str, preds: str | None, entropy: bool = False, t_range=None
         lf = lf.filter((pl.col("t") >= lo) & (pl.col("t") < hi))
     df = lf.collect()
     if preds:
+        meta = json.loads((PREDS / preds / f"{day}.json").read_text())
+        assert meta["data"] == data_fingerprint(day), "predictions were made on a different ingestion (rid shift)"
         p = pl.read_parquet(PREDS / preds / f"{day}.parquet")
         df = df.join(p, on="rid", how="left")
         assert df["p"].null_count() == 0, "missing predictions"
@@ -181,6 +233,11 @@ def sim_sweep(cfg: dict, run) -> dict:
     from .replay import episodes_in, flood_intervals
 
     day, seed, w = cfg["day"], cfg.get("seed", 0), float(cfg.get("w", 5.0))
+    pm = json.loads((PREDS / cfg["preds"] / f"{day}.json").read_text())
+    if day == cfg.get("train_day", "01-12"):
+        assert not pm.get("final"), "final-model predictions on the training day are in-sample (audit F1)"
+        assert float(cfg["eval_t0"]) >= float(pm["t_split"]), "evaluation must start at/after t_split (audit F1)"
+    check_test_access(cfg, run, day, f"sim_sweep on {day} with preds {cfg['preds']}")
     entropy = bool(cfg.get("entropy", False))
     all_stats = WINDOW_STATS + (ENTROPY_STATS if entropy else ())
     df = add_flow_stats(load_stream(day, cfg["preds"], entropy))

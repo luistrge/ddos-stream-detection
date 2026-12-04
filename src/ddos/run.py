@@ -44,8 +44,8 @@ def hardware() -> dict:
 def commit() -> str:
     try:
         h = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-        dirty = subprocess.call(["git", "diff", "--quiet", "HEAD"]) != 0
-        return h + ("-dirty" if dirty else "")
+        st = subprocess.check_output(["git", "status", "--porcelain"], text=True).strip()
+        return h + ("-dirty\n" + st if st else "")
     except Exception:
         return "unknown"
 

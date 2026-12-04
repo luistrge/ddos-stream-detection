@@ -65,7 +65,7 @@ def evaluate(W: pl.DataFrame, ep: pl.DataFrame, w: float, t0: float, t1: float, 
 
     alarms = We.filter(pl.col("alarm"))["tau"].to_numpy()
     ep_all = ep.filter((pl.col("t_e") + grace > t0) & (pl.col("t_a") < t1))
-    major = ep_all.filter(~pl.col("minor") & (pl.col("t_a") > t0))
+    major = ep_all.filter(~pl.col("minor") & (pl.col("t_a") >= t0))
     rows = []
     for r in major.iter_rows(named=True):
         hit = alarms[(alarms >= r["t_a"]) & (alarms <= r["t_e"] + grace)]

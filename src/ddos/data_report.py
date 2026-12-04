@@ -7,7 +7,7 @@ from pathlib import Path
 
 import polars as pl
 
-from .replay import episodes
+from .replay import episodes, flood_intervals
 
 PAPER = {"01-12": {"total": 50_063_112, "benign": 56_863, "attack": 50_006_249}}
 PAPER_SIZES_KB = {"DrDoS_DNS": 149_800, "DrDoS_LDAP": 59_283, "DrDoS_MSSQL": 192_615, "DrDoS_NetBIOS": 108_514,
@@ -54,7 +54,20 @@ def main() -> None:
         d = {"raw_rows": int(f["rows"].sum()), "raw_benign": int(f["benign"].sum()),
              "raw_attack": int(f["attack"].sum()), "raw_size_kb": int(f["size_kb"].sum()),
              **rep["days"][day], "rows": tot, "benign": ben, "attack": tot - ben}
-        ep = episodes(lf.select("t", "t_start", "y", "label").collect(), gap=60.0, min_flows=50)
+        base = lf.select("t", "t_start", "y", "label").collect()
+        ep = episodes(base, gap=60.0, min_flows=50)
+        # per-minute profile per label (D-009 ground truth) and flood phases
+        pm = base.with_columns((pl.col("t") // 60).cast(pl.Int32).alias("m")).group_by(["m", "label"]).len().sort(["m", "label"])
+        pm.write_csv(out_tab / f"per_minute_{day}.csv")
+        fl = flood_intervals(base)
+        fl.write_csv(out_tab / f"floods_{day}.csv")
+        prof = (pm.filter(pl.col("label") != "BENIGN").group_by("label")
+                .agg(pl.col("len").sum().alias("n"), pl.col("len").max().alias("peak_per_min"),
+                     pl.col("len").filter(pl.col("len") >= 1000).sum().alias("n_flood"),
+                     (pl.col("len") >= 1000).sum().alias("flood_minutes"))
+                .with_columns((pl.col("n_flood") / pl.col("n")).alias("share_in_flood")).sort("label"))
+        prof.write_csv(out_tab / f"label_profile_{day}.csv")
+        d["benign_per_min_median"] = float(pm.filter(pl.col("label") == "BENIGN")["len"].median())
         ep.write_csv(out_tab / f"episodes_{day}.csv")
         d["episodes_major"] = ep.filter(~pl.col("minor")).height
         d["episodes_minor"] = ep.filter(pl.col("minor")).height
@@ -69,13 +82,21 @@ def main() -> None:
         days[day] = d
         md += ["", f"## Day {day}", "",
                f"- Raw rows {d['raw_rows']:,} (benign {d['raw_benign']:,}, attack {d['raw_attack']:,}); raw CSV size {d['raw_size_kb']:,} KB.",
-               f"- Exact duplicates removed in the merge: {d['exact_duplicates_removed']:,} (benign {d['benign_duplicates_removed']:,}).",
+               f"- Exact duplicates removed in the merge (key: all raw columns except row index and label): {d['exact_duplicates_removed']:,} (benign {d['benign_duplicates_removed']:,}); duplicate groups with conflicting labels: {d.get('duplicate_groups_with_conflicting_labels', 0):,}.",
                f"- Processed stream: {tot:,} rows (benign {ben:,} = {100 * ben / tot:.3f}%, attack {tot - ben:,}).",
                f"- Stream time span {hms(st['t_min'])}–{hms(st['t_max'])}; mean benign rate {d['benign_rate_per_s']:.2f} flows/s.",
                f"- Export lag t − t_start: median {st['export_lag_p50']:.4f} s, p99 {st['export_lag_p99']:.1f} s.",
                "", "| label | flows | first record | last record |", "|---|---:|---|---|"]
         md += [f"| {r['label']} | {r['n']:,} | {hms(r['t_min'])} | {hms(r['t_max'])} |" for r in lab.iter_rows(named=True)]
-        md += ["", f"Episodes (gap 60 s, ≥50 flows; {d['episodes_minor']} minor runs omitted):", "",
+        md += ["", f"Flood profile (≥1000 records/min; benign median {d['benign_per_min_median']:.1f} records/min):", "",
+               "| label | flows | peak/min | flood minutes | share of flows in floods |", "|---|---:|---:|---:|---:|"]
+        md += [f"| {r['label']} | {r['n']:,} | {r['peak_per_min']:,} | {r['flood_minutes']} | {100 * r['share_in_flood']:.2f}% |"
+               for r in prof.iter_rows(named=True)]
+        md += ["", "Flood phases (evaluation episodes, D-009):", "", "| label | from | to |", "|---|---|---|"]
+        md += [f"| {r['label']} | {hms(r['lo'])} | {hms(r['hi'])} |" for r in fl.iter_rows(named=True)]
+        low = prof.filter(pl.col("flood_minutes") == 0)["label"].to_list()
+        md += ["", f"Labels with no flood phase (reported by per-flow recall only): {', '.join(low) or 'none'}."]
+        md += ["", f"Label runs (gap 60 s, ≥50 flows; {d['episodes_minor']} minor runs omitted):", "",
                "| label | t_a | t_e | duration | flows |", "|---|---|---|---:|---:|"]
         md += [f"| {r['label']} | {hms(r['t_a'])} | {hms(r['t_e'])} | {hms(r['t_e'] - r['t_a'])} | {r['n_flows']:,} |"
                for r in ep.filter(~pl.col("minor")).iter_rows(named=True)]

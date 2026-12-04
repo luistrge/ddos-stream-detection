@@ -3,7 +3,15 @@
 Each entry: **what it is** · **how it is mitigated** · **what cannot be resolved**. Measured effects are
 linked to run ids.
 
-1. Leakage / testbed artifacts — _pending_
+1. **Leakage / testbed artifacts.** *What:* identifiers (addresses, ports, Flow ID, timestamp, protocol,
+   Inbound) could let a model learn the testbed; some allowed flow features are TCP-stack fingerprints
+   (Init_Win_bytes, min_seg_size_forward, header lengths); validation flows often share an exact feature
+   vector with training flows (single-packet reflection floods), so per-flow recall partly measures
+   memorization; the classifier relies on one shortcut feature (Fwd Packet Length Min) for most gain.
+   *Mitigation:* allow-list of 77 flow features + forbidden-column tests; ablation without TCP
+   fingerprints (`lgbm_no_tcpfp`); validation metrics also on unseen feature vectors (`val_novel`); entropy
+   statistics only as an ablation. *Cannot resolve:* the benign traffic is synthetic (25 profiled users),
+   so any feature may still separate testbed-benign from testbed-attack better than in a real network.
 2. Out-of-time evaluation — _pending_
 3. Class imbalance (≈900:1) — _pending_
 4. RQ3 in-sample trap — _pending_

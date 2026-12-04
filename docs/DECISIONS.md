@@ -69,10 +69,21 @@ Format: **what** was decided · **alternatives discarded** · **why**.
 - Why: D must refer to the attack's onset as visible in the traffic; the threshold is fixed a priori
   from the benign rate and reported (`results/tables/per_minute_*.csv`).
 
-## D-010 Temporal split of 01-12 at 12:36:58 (t = 45418 s)
-- What: train = records with t < 45418 (NTP, DNS, LDAP, MSSQL, NetBIOS, SNMP, SSDP floods + benign);
-  validation = t ≥ 45418 (UDP, UDP-lag, WebDDoS, Syn, TFTP + benign). Final models refit on all 01-12.
+## D-010 Temporal split of 01-12 at t = 45417.0 s (12:36:57; first DrDoS_UDP record at 45417.628)
+- What: train = records with t < 45417.0 (NTP, DNS, LDAP, MSSQL, NetBIOS, SNMP, SSDP floods + benign);
+  validation = t ≥ 45417.0 (UDP, UDP-lag, WebDDoS, Syn, TFTP + benign). Final models refit on all 01-12.
 - Discarded: random split (leaks near-duplicate flows across sets); split inside a flood.
 - Why: out-of-time validation that also contains attack types unseen in training (Syn, TFTP, UDP-lag),
-  mirroring the test day's unseen Portmap. TFTP being in validation keeps the RQ3 TFTP study
+  mirroring the test day's unseen Portmap. (A first version used 45418.0, which put 2,492 DrDoS_UDP
+  records in training and dropped the UDP flood episode from evaluation — leakage audit F2; corrected and
+  re-run; the earlier run p2_classifiers-20261204T234039Z is superseded.) TFTP being in validation keeps the RQ3 TFTP study
   out-of-sample with the split model.
+
+## D-011 Process guards after the leakage audit (2026-12-04)
+- What: feature allow-list of the 77 CICFlowMeter features; test-day access only with `frozen: true` and
+  an automatic [TEST-DAY ACCESS] log line; prediction files carry metadata (run, split, final flag, data
+  fingerprint) checked before use; train-day simulations must start at/after t_split and may not use
+  final-model predictions; dedupe key excludes the per-file row index and the label; validation also
+  reported on feature vectors unseen in training.
+- Discarded: deny-list only; trusting config discipline.
+- Why: leakage-auditor findings F1–F8.

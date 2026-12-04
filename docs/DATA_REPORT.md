@@ -26,7 +26,7 @@
 ## Day 01-12
 
 - Raw rows 50,063,112 (benign 56,863, attack 50,006,249); raw CSV size 21,787,966 KB.
-- Exact duplicates removed in the merge: 0 (benign 0).
+- Exact duplicates removed in the merge (key: all raw columns except row index and label): 0 (benign 0); duplicate groups with conflicting labels: 0.
 - Processed stream: 50,063,112 rows (benign 56,863 = 0.114%, attack 50,006,249).
 - Stream time span 09:17:13–17:16:39; mean benign rate 1.98 flows/s.
 - Export lag t − t_start: median 0.0000 s, p99 9.0 s.
@@ -47,7 +47,50 @@
 | Syn | 1,582,289 | 13:30:31 | 13:34:27 |
 | TFTP | 20,082,580 | 13:34:27 | 17:16:39 |
 
-Episodes (gap 60 s, ≥50 flows; 0 minor runs omitted):
+Flood profile (≥1000 records/min; benign median 99.5 records/min):
+
+| label | flows | peak/min | flood minutes | share of flows in floods |
+|---|---:|---:|---:|---:|
+| DrDoS_DNS | 5,071,011 | 520,044 | 19 | 99.90% |
+| DrDoS_LDAP | 2,179,930 | 230,241 | 11 | 100.00% |
+| DrDoS_MSSQL | 4,522,492 | 482,232 | 12 | 100.00% |
+| DrDoS_NTP | 1,202,642 | 173,224 | 13 | 99.59% |
+| DrDoS_NetBIOS | 4,093,279 | 453,561 | 12 | 99.99% |
+| DrDoS_SNMP | 5,159,870 | 513,563 | 12 | 99.98% |
+| DrDoS_SSDP | 2,610,611 | 393,955 | 12 | 99.97% |
+| DrDoS_UDP | 3,134,645 | 417,248 | 13 | 99.82% |
+| Syn | 1,582,289 | 426,306 | 5 | 100.00% |
+| TFTP | 20,082,580 | 1,842,985 | 28 | 99.96% |
+| UDP-lag | 366,461 | 236,159 | 5 | 98.57% |
+| WebDDoS | 439 | 39 | 0 | 0.00% |
+
+Flood phases (evaluation episodes, D-009):
+
+| label | from | to |
+|---|---|---|
+| DrDoS_NTP | 10:36:00 | 10:49:00 |
+| DrDoS_DNS | 10:54:00 | 11:03:00 |
+| DrDoS_DNS | 11:06:00 | 11:17:00 |
+| DrDoS_DNS | 11:22:00 | 11:23:00 |
+| DrDoS_LDAP | 11:22:00 | 11:33:00 |
+| DrDoS_MSSQL | 11:32:00 | 11:33:00 |
+| DrDoS_MSSQL | 11:37:00 | 11:48:00 |
+| DrDoS_NetBIOS | 11:47:00 | 12:01:00 |
+| DrDoS_SNMP | 12:00:00 | 12:01:00 |
+| DrDoS_SNMP | 12:13:00 | 12:24:00 |
+| DrDoS_SSDP | 12:23:00 | 12:37:00 |
+| DrDoS_UDP | 12:36:00 | 12:38:00 |
+| DrDoS_UDP | 12:54:00 | 13:05:00 |
+| UDP-lag | 13:04:00 | 13:06:00 |
+| UDP-lag | 13:11:00 | 13:12:00 |
+| UDP-lag | 13:29:00 | 13:31:00 |
+| Syn | 13:30:00 | 13:35:00 |
+| TFTP | 13:34:00 | 13:35:00 |
+| TFTP | 13:39:00 | 14:06:00 |
+
+Labels with no flood phase (reported by per-flow recall only): WebDDoS.
+
+Label runs (gap 60 s, ≥50 flows; 0 minor runs omitted):
 
 | label | t_a | t_e | duration | flows |
 |---|---|---|---:|---:|
@@ -70,7 +113,7 @@ Episodes (gap 60 s, ≥50 flows; 0 minor runs omitted):
 ## Day 03-11
 
 - Raw rows 20,364,525 (benign 56,965, attack 20,307,560); raw CSV size 8,539,714 KB.
-- Exact duplicates removed in the merge: 482,799 (benign 4,404).
+- Exact duplicates removed in the merge (key: all raw columns except row index and label): 482,799 (benign 4,404); duplicate groups with conflicting labels: 0.
 - Processed stream: 19,881,726 rows (benign 52,561 = 0.264%, attack 19,829,165).
 - Stream time span 09:18:19–17:36:56; mean benign rate 1.76 flows/s.
 - Export lag t − t_start: median 0.0000 s, p99 57.0 s.
@@ -86,7 +129,32 @@ Episodes (gap 60 s, ≥50 flows; 0 minor runs omitted):
 | UDPLag | 1,873 | 11:13:04 | 11:29:13 |
 | Syn | 4,413,105 | 11:28:01 | 17:36:56 |
 
-Episodes (gap 60 s, ≥50 flows; 3 minor runs omitted):
+Flood profile (≥1000 records/min; benign median 80.0 records/min):
+
+| label | flows | peak/min | flood minutes | share of flows in floods |
+|---|---:|---:|---:|---:|
+| LDAP | 1,915,122 | 242,641 | 9 | 99.98% |
+| MSSQL | 5,787,453 | 742,777 | 12 | 99.96% |
+| NetBIOS | 3,657,497 | 486,777 | 9 | 100.00% |
+| Portmap | 186,960 | 185,614 | 1 | 99.28% |
+| Syn | 4,413,105 | 570,308 | 9 | 99.86% |
+| UDP | 3,867,155 | 546,535 | 12 | 99.98% |
+| UDPLag | 1,873 | 235 | 0 | 0.00% |
+
+Flood phases (evaluation episodes, D-009):
+
+| label | from | to |
+|---|---|---|
+| NetBIOS | 10:01:00 | 10:10:00 |
+| Portmap | 10:01:00 | 10:02:00 |
+| LDAP | 10:21:00 | 10:30:00 |
+| MSSQL | 10:34:00 | 10:46:00 |
+| UDP | 10:52:00 | 11:04:00 |
+| Syn | 11:29:00 | 11:38:00 |
+
+Labels with no flood phase (reported by per-flow recall only): UDPLag.
+
+Label runs (gap 60 s, ≥50 flows; 3 minor runs omitted):
 
 | label | t_a | t_e | duration | flows |
 |---|---|---|---:|---:|
