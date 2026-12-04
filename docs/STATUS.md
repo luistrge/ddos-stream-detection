@@ -1,11 +1,10 @@
 # STATUS
 
-- **Phase:** 0 — infrastructure (closing) → next: 1 (data)
-- **Works:** uv env (py3.10, lightgbm 4.5.0, pyspark 3.5.3), Java 17 (brew, keg-only), Docker images
-  (apache/kafka:3.9.1, apache/spark:3.5.3-scala2.12-java17-python3-ubuntu, arm64), private GitHub repo,
-  CI (ruff + fast tests), hooks (read-only guard, ruff, tests after src edits; all tested), agents and
-  skills in `.claude/`, core detection code (`src/ddos/{schema,io,features,reference,filter,replay,metrics}`,
-  `sim/simulator.py`) with 21 synthetic tests.
-- **Blocked on user:** CIC-DDoS2019 CSVs (`CSV-01-12.zip`, `CSV-03-11.zip`) into `data/raw/` (web form).
-- **Missing:** classifier module, YAML runner, docker-compose, Spark job.
-- **Resume:** `uv sync --group dev --group spark && make test`.
+- **Phase:** 1 — data (closed) → 2 (offline classifier baselines, running)
+- **Works:** processed streams `data/processed/{01-12,03-11}/part-*.parquet` (sorted by availability time,
+  `rid` contiguous); `docs/DATA_REPORT.md` (counts match the paper for 01-12; Table I sizes do not;
+  03-11 de-duplicated); flood-phase episodes (D-009); leakage-audit fixes (D-011); Kafka+Spark pipeline
+  (`streaming/`, equivalence test 5/5, Docker smoke OK — to be committed in phase 2/5 branch).
+- **Commands:** `make data` (≈3 min), `uv run python -m ddos.data_report`, `make test`, `uv run pytest -m slow`,
+  `JAVA_HOME=/opt/homebrew/opt/openjdk@17 uv run pytest -m spark`, `make sim CONFIG=…`.
+- **Missing:** Phase 2 results; Phases 3–7.
