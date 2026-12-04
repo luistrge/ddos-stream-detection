@@ -65,7 +65,7 @@ def evaluate(W: pl.DataFrame, ep: pl.DataFrame, w: float, t0: float, t1: float, 
 
     alarms = We.filter(pl.col("alarm"))["tau"].to_numpy()
     ep_all = ep.filter((pl.col("t_e") + grace > t0) & (pl.col("t_a") < t1))
-    major = ep_all.filter(~pl.col("minor") & (pl.col("t_a") > t0))
+    major = ep_all.filter(~pl.col("minor") & (pl.col("t_a") >= t0))
     rows = []
     for r in major.iter_rows(named=True):
         hit = alarms[(alarms >= r["t_a"]) & (alarms <= r["t_e"] + grace)]
@@ -87,10 +87,22 @@ def evaluate(W: pl.DataFrame, ep: pl.DataFrame, w: float, t0: float, t1: float, 
 
     iv = _intervals(ep_all, grace)
     benign_h = ((t1 - t0) - _union_len(iv, t0, t1)) / 3600.0
+    # false alarm: alarm outside every episode interval whose window has no attack flow labeled attack
+    al = We.filter(pl.col("alarm")).select("tau", "la_A")
     false_alarms = 0
-    for tau in alarms:
-        if not any(a <= tau <= b for a, b in iv):
+    for tau, la in al.iter_rows():
+        if la == 0 and not any(a <= tau <= b for a, b in iv):
             false_alarms += 1
+    out["alarms_outside_episodes"] = int(sum(1 for tau in alarms if not any(a <= tau <= b for a, b in iv)))
+    tau = We["tau"].to_numpy()
+    inside = np.zeros(len(tau), dtype=bool)
+    for a, b in iv:
+        inside |= (tau > a) & (tau <= b)
+    Wi, Wo = We.filter(pl.Series(inside)), We.filter(pl.Series(~inside))
+    out["R_flow_in_episodes"] = float(Wi["la_A"].sum() / Wi["A"].sum()) if Wi["A"].sum() else float("nan")
+    out["R_flow_outside_episodes"] = float(Wo["la_A"].sum() / Wo["A"].sum()) if Wo["A"].sum() else float("nan")
+    out["n_attack_outside_episodes"] = int(Wo["A"].sum())
+    out["FPR_flow_outside_episodes"] = float(Wo["la_B"].sum() / Wo["B"].sum()) if Wo["B"].sum() else float("nan")
     out["false_alarms"] = false_alarms
     out["benign_hours"] = benign_h
     out["false_alarms_per_h"] = false_alarms / benign_h if benign_h > 0 else float("nan")

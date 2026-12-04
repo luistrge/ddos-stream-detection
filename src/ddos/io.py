@@ -81,7 +81,8 @@ def csv_to_parquet(path: Path, out: Path, day: str) -> dict:
         pl.col("source_port").cast(pl.Int32).alias("src_port"),
         pl.col("destination_port").cast(pl.Int32).alias("dst_port"),
         pl.col("protocol").cast(pl.Int8).alias("protocol"),
-        pl.struct(pl.all()).hash(seed=11).alias("row_hash"),
+        # dedupe key: every raw column except the per-file row index and the label (audit F5)
+        pl.struct(pl.exclude("unnamed_0", "label")).hash(seed=11).alias("row_hash"),
         pl.lit(path.stem).alias("source_file"),
         ts.dt.date().cast(pl.Utf8).alias("date"),
     ]
@@ -133,7 +134,7 @@ def merge_day(parts: list[Path], out_dir: Path, dedupe: bool = True) -> dict:
     buckets = (
         lf.select((pl.col("t") // BUCKET_S).cast(pl.Int32).alias("b")).unique().collect()["b"].sort().to_list()
     )
-    offset, n_dup, n_dup_benign, n_rows = 0, 0, 0, 0
+    offset, n_dup, n_dup_benign, n_rows, n_conflict = 0, 0, 0, 0, 0
     for b in buckets:
         df = (
             lf.filter((pl.col("t") // BUCKET_S).cast(pl.Int32) == b)
@@ -144,6 +145,8 @@ def merge_day(parts: list[Path], out_dir: Path, dedupe: bool = True) -> dict:
         if dedupe:
             dup = df.select(pl.col("row_hash").is_duplicated() & ~pl.col("row_hash").is_first_distinct())
             mask = dup.to_series()
+            conf = df.group_by("row_hash").agg(pl.col("label").n_unique().alias("nl")).filter(pl.col("nl") > 1)
+            n_conflict += conf.height
             n_dup += int(mask.sum())
             n_dup_benign += int((mask & (df["y"] == 0)).sum())
             df = df.filter(~mask)
@@ -151,7 +154,8 @@ def merge_day(parts: list[Path], out_dir: Path, dedupe: bool = True) -> dict:
         offset += df.height
         df.write_parquet(out_dir / f"part-{b:04d}.parquet", compression="zstd", row_group_size=500_000)
     return {"rows_in": n_rows, "rows_out": offset, "exact_duplicates_removed": n_dup,
-            "benign_duplicates_removed": n_dup_benign, "buckets": len(buckets)}
+            "benign_duplicates_removed": n_dup_benign, "duplicate_groups_with_conflicting_labels": n_conflict,
+            "buckets": len(buckets)}
 
 
 def main() -> None:
@@ -160,14 +164,18 @@ def main() -> None:
     ap.add_argument("--interim", default="data/interim")
     ap.add_argument("--out", default="data/processed")
     ap.add_argument("--no-dedupe", action="store_true")
+    ap.add_argument("--days", default="")
     a = ap.parse_args()
     raw, interim, out = Path(a.raw), Path(a.interim), Path(a.out)
-    csvs = extract(raw, interim)
-    if not csvs:  # already-extracted CSVs
-        csvs = sorted((interim / "csv").glob("*/*.csv"))
+    csvs = sorted(raw.glob("*/*.csv"))  # already-extracted CSVs in data/raw/<day>/ (read in place)
+    if not csvs:
+        csvs = extract(raw, interim)
     report: dict = {"files": [], "days": {}}
+    only = set(a.days.split(",")) if a.days else None
     for c in csvs:
         day = c.parent.name
+        if only and day not in only:
+            continue
         pq = interim / "parquet" / day / f"{c.stem}.parquet"
         st = csv_to_parquet(c, pq, day)
         st["day"] = day

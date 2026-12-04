@@ -1,0 +1,424 @@
+{
+ "files": [
+  {
+   "file": "DrDoS_DNS.csv",
+   "size_kb": 2083309,
+   "rows": 5074413,
+   "labels": {
+    "BENIGN": 3402,
+    "DrDoS_DNS": 5071011
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 162363,
+    "flow_packets_per_s": 162394
+   },
+   "null": {
+    "flow_bytes_per_s": 31
+   },
+   "t_start_min": 39099.813448,
+   "t_start_max": 40960.254719,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "DrDoS_LDAP.csv",
+   "size_kb": 895803,
+   "rows": 2181542,
+   "labels": {
+    "BENIGN": 1612,
+    "DrDoS_LDAP": 2179930
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 38638,
+    "flow_packets_per_s": 38650
+   },
+   "null": {
+    "flow_bytes_per_s": 12
+   },
+   "t_start_min": 40960.254769,
+   "t_start_max": 41552.915361,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "DrDoS_MSSQL.csv",
+   "size_kb": 1844904,
+   "rows": 4524498,
+   "labels": {
+    "BENIGN": 2006,
+    "DrDoS_MSSQL": 4522492
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 126452,
+    "flow_packets_per_s": 126466
+   },
+   "null": {
+    "flow_bytes_per_s": 14
+   },
+   "t_start_min": 41552.915441,
+   "t_start_max": 42428.463106999996,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "DrDoS_NTP.csv",
+   "size_kb": 629891,
+   "rows": 1217007,
+   "labels": {
+    "BENIGN": 14365,
+    "DrDoS_NTP": 1202642
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 7015,
+    "flow_packets_per_s": 7046
+   },
+   "null": {
+    "flow_bytes_per_s": 31
+   },
+   "t_start_min": 33431.183809999995,
+   "t_start_max": 39099.778785999995,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "DrDoS_NetBIOS.csv",
+   "size_kb": 1657695,
+   "rows": 4094986,
+   "labels": {
+    "BENIGN": 1707,
+    "DrDoS_NetBIOS": 4093279
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 129845,
+    "flow_packets_per_s": 129853
+   },
+   "null": {
+    "flow_bytes_per_s": 8
+   },
+   "t_start_min": 42428.463789,
+   "t_start_max": 43213.902731999995,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "DrDoS_SNMP.csv",
+   "size_kb": 2121660,
+   "rows": 5161377,
+   "labels": {
+    "BENIGN": 1507,
+    "DrDoS_SNMP": 5159870
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 10611,
+    "flow_packets_per_s": 10623
+   },
+   "null": {
+    "flow_bytes_per_s": 12
+   },
+   "t_start_min": 43213.902782,
+   "t_start_max": 44593.663368,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "DrDoS_SSDP.csv",
+   "size_kb": 1223326,
+   "rows": 2611374,
+   "labels": {
+    "BENIGN": 763,
+    "DrDoS_SSDP": 2610611
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 42048,
+    "flow_packets_per_s": 42050
+   },
+   "null": {
+    "flow_bytes_per_s": 2
+   },
+   "t_start_min": 44593.663425,
+   "t_start_max": 45417.627789,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "DrDoS_UDP.csv",
+   "size_kb": 1470742,
+   "rows": 3136802,
+   "labels": {
+    "BENIGN": 2157,
+    "DrDoS_UDP": 3134645
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 40665,
+    "flow_packets_per_s": 40673
+   },
+   "null": {
+    "flow_bytes_per_s": 8
+   },
+   "t_start_min": 45417.628026,
+   "t_start_max": 47085.928382,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "Syn.csv",
+   "size_kb": 622375,
+   "rows": 1582681,
+   "labels": {
+    "BENIGN": 392,
+    "Syn": 1582289
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 40,
+    "flow_packets_per_s": 202317
+   },
+   "null": {
+    "flow_bytes_per_s": 202277
+   },
+   "t_start_min": 48630.741450999994,
+   "t_start_max": 48867.403142999996,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "TFTP.csv",
+   "size_kb": 9083995,
+   "rows": 20107827,
+   "labels": {
+    "BENIGN": 25247,
+    "TFTP": 20082580
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 556264,
+    "flow_packets_per_s": 566761
+   },
+   "null": {
+    "flow_bytes_per_s": 10497
+   },
+   "t_start_min": 48867.403713,
+   "t_start_max": 62198.374658999994,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "UDPLag.csv",
+   "size_kb": 154266,
+   "rows": 370605,
+   "labels": {
+    "BENIGN": 3705,
+    "UDP-lag": 366461,
+    "WebDDoS": 439
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 271,
+    "flow_packets_per_s": 36403
+   },
+   "null": {
+    "flow_bytes_per_s": 36132
+   },
+   "t_start_min": 47085.928672999995,
+   "t_start_max": 48630.740424999996,
+   "t_unparsed": 0,
+   "dates": "2018-12-01",
+   "day": "01-12"
+  },
+  {
+   "file": "LDAP.csv",
+   "size_kb": 850976,
+   "rows": 2113234,
+   "labels": {
+    "BENIGN": 5124,
+    "LDAP": 1905191,
+    "NetBIOS": 202919
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 54099,
+    "flow_packets_per_s": 54112
+   },
+   "null": {
+    "flow_bytes_per_s": 13
+   },
+   "t_start_min": 36540.565557,
+   "t_start_max": 37792.072489,
+   "t_unparsed": 0,
+   "dates": "2018-11-03",
+   "day": "03-11"
+  },
+  {
+   "file": "MSSQL.csv",
+   "size_kb": 2330298,
+   "rows": 5775786,
+   "labels": {
+    "BENIGN": 2794,
+    "LDAP": 9931,
+    "MSSQL": 5763061
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 202210,
+    "flow_packets_per_s": 202217
+   },
+   "null": {
+    "flow_bytes_per_s": 7
+   },
+   "t_start_min": 37792.072724,
+   "t_start_max": 38577.176358,
+   "t_unparsed": 0,
+   "dates": "2018-11-03",
+   "day": "03-11"
+  },
+  {
+   "file": "NetBIOS.csv",
+   "size_kb": 1385223,
+   "rows": 3455899,
+   "labels": {
+    "BENIGN": 1321,
+    "NetBIOS": 3454578
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 130554,
+    "flow_packets_per_s": 130560
+   },
+   "null": {
+    "flow_bytes_per_s": 6
+   },
+   "t_start_min": 36108.920573999996,
+   "t_start_max": 36540.565309,
+   "t_unparsed": 0,
+   "dates": "2018-11-03",
+   "day": "03-11"
+  },
+  {
+   "file": "Portmap.csv",
+   "size_kb": 76769,
+   "rows": 191694,
+   "labels": {
+    "BENIGN": 4734,
+    "Portmap": 186960
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 9799,
+    "flow_packets_per_s": 9800
+   },
+   "null": {
+    "flow_bytes_per_s": 1
+   },
+   "t_start_min": 33496.964447,
+   "t_start_max": 36108.920515,
+   "t_unparsed": 0,
+   "dates": "2018-11-03",
+   "day": "03-11"
+  },
+  {
+   "file": "Syn.csv",
+   "size_kb": 1833371,
+   "rows": 4320541,
+   "labels": {
+    "BENIGN": 35790,
+    "Syn": 4284751
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 282982,
+    "flow_packets_per_s": 283076
+   },
+   "null": {
+    "flow_bytes_per_s": 94
+   },
+   "t_start_min": 41425.830707,
+   "t_start_max": 63401.528981999996,
+   "t_unparsed": 0,
+   "dates": "2018-11-03",
+   "day": "03-11"
+  },
+  {
+   "file": "UDP.csv",
+   "size_kb": 1750779,
+   "rows": 3782206,
+   "labels": {
+    "BENIGN": 3134,
+    "MSSQL": 24392,
+    "UDP": 3754680
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 77043,
+    "flow_packets_per_s": 77047
+   },
+   "null": {
+    "flow_bytes_per_s": 4
+   },
+   "t_start_min": 38577.176671,
+   "t_start_max": 39703.652691999996,
+   "t_unparsed": 0,
+   "dates": "2018-11-03",
+   "day": "03-11"
+  },
+  {
+   "file": "UDPLag.csv",
+   "size_kb": 312298,
+   "rows": 725165,
+   "labels": {
+    "BENIGN": 4068,
+    "Syn": 606749,
+    "UDP": 112475,
+    "UDPLag": 1873
+   },
+   "nan": {},
+   "inf": {
+    "flow_bytes_per_s": 50699,
+    "flow_packets_per_s": 50702
+   },
+   "null": {
+    "flow_bytes_per_s": 3
+   },
+   "t_start_min": 39703.652742,
+   "t_start_max": 41425.830379,
+   "t_unparsed": 0,
+   "dates": "2018-11-03",
+   "day": "03-11"
+  }
+ ],
+ "days": {
+  "01-12": {
+   "rows_in": 50063112,
+   "rows_out": 50063112,
+   "exact_duplicates_removed": 0,
+   "benign_duplicates_removed": 0,
+   "duplicate_groups_with_conflicting_labels": 0,
+   "buckets": 49
+  },
+  "03-11": {
+   "rows_in": 20364525,
+   "rows_out": 19881726,
+   "exact_duplicates_removed": 482799,
+   "benign_duplicates_removed": 4404,
+   "duplicate_groups_with_conflicting_labels": 0,
+   "buckets": 51
+  }
+ }
+}

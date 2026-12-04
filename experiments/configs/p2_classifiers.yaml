@@ -1,0 +1,14 @@
+# Phase 2: classifier candidates, 01-12 temporal split (train: t < t_split, validation: t >= t_split)
+kind: classifier
+seed: 0
+train_day: "01-12"
+t_split: 45417.0   # first DrDoS_UDP record at t=45417.628 (12:36:57.6) minus margin; train = NTP..SSDP (7 types), validation = UDP, UDP-lag, WebDDoS, Syn, TFTP
+per_label: 200000
+write_preds: true
+models:
+  - {name: lgbm_full, kind: lgbm, features: all, params: {n_estimators: 200, num_leaves: 63, learning_rate: 0.05}}
+  - {name: lgbm_small, kind: lgbm, features: all, params: {n_estimators: 20, num_leaves: 15, learning_rate: 0.2}}
+  - {name: lgbm_top8, kind: lgbm, features: top8, params: {n_estimators: 50, num_leaves: 31, learning_rate: 0.1}}
+  - {name: lgbm_no_tcpfp, kind: lgbm, features: no_tcpfp, params: {n_estimators: 200, num_leaves: 63, learning_rate: 0.05}}
+  - {name: tree_d8, kind: tree, features: all, params: {max_depth: 8, min_samples_leaf: 20}}
+  - {name: logreg, kind: logreg, features: all, params: {C: 1.0}}

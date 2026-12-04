@@ -74,3 +74,29 @@ def test_entropy_ablation_runs():
     Wd, _ = run_detector(W, cfg, WINDOW_STATS + ("H_src_ip_h", "H_dst_ip_h", "H_src_port", "H_dst_port"),
                          entropy=True)
     assert np.isfinite(Wd["score"].to_numpy()).all()
+
+
+def test_epoch_batched_driving_matches_alternating():
+    from ddos.filter import Detector
+    from sim.simulator import window_matrices
+
+    df = synth_stream(seed=5)
+    for pol in ("sanitized", "maxfreeze"):
+        cfg = DetectorConfig(policy=pol, mode="two_stage", max_freeze_epochs=3)
+        W = aggregate_windows(df, cfg.w)
+        Wd, _ = run_detector(W, cfg, WINDOW_STATS)
+        X, Xs = window_matrices(W, cfg.w, cfg.min_n)
+        npred, ks = W["npred"].to_numpy(), W["k"].to_list()
+        det, out = Detector(cfg), []
+        i = 0
+        while i < len(ks):  # group by epoch: decide all, then close all
+            j = i
+            while j < len(ks) and ks[j] // det.wpe == ks[i] // det.wpe:
+                det.decide(ks[j], X[j])
+                j += 1
+            for q in range(i, j):
+                sent = det.needs_classifier(ks[q])
+                out.append(det.close(ks[q], int(npred[q]) if sent else None, Xs[q] if sent else None, X[q]))
+            i = j
+        assert [o["alarm"] for o in out] == Wd["alarm"].to_list()
+        assert [o["flag"] for o in out] == Wd["flag"].to_list()
