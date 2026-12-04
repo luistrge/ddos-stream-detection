@@ -247,7 +247,7 @@ def sim_sweep(cfg: dict, run) -> dict:
     run.log.info(f"filter cost {fc}; classifier cost {c_clf}")
     t0, t1 = float(cfg["eval_t0"]), float(cfg.get("eval_t1") or df["t"].max())
     rows, ep_rows = [], []
-    floods = flood_intervals(df, cfg.get("flood_min_per_min", 1000), cfg.get("flood_merge_gap_min", 2))
+    floods = flood_intervals(df, cfg.get("flood_min_per_min", 1000), cfg.get("flood_merge_gap_min", 0))
     run.save_table(floods, "flood_intervals")
     for sname, sc, s in _scenario_streams(df, cfg.get("scenarios", ["real"]), seed):
         ep = episodes_in(s, floods)

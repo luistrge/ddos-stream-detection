@@ -14,10 +14,9 @@ Notation: stream time is replay/event time (seconds). Window k covers [k·w, (k+
 | **μ** | highest input rate λ (rec/s) at which the Kafka consumer lag does not grow over the measurement window (slope test, see Phase 5) | rec/s |
 | **M** | peak memory (simulator: peak RSS; Spark: peak container memory, sum over executors + driver) | MB |
 
-**Episode = flood phase** (DECISIONS D-009): per attack label, maximal runs of stream-time minutes in which
-that label has ≥ 1000 records/min in the *real* day (≈10× the median benign records/min, ~100), merging runs
-separated by ≤ 2 quiet minutes. In a scenario (thinned) stream, t_a / t_e are the first / last attack record
-of that label inside the flood interval. Grace = `w` + 10 s. Attack-labeled records outside flood phases
+**Episode = flood phase** (DECISIONS D-009): maximal runs of stream-time minutes with ≥ 1000 attack
+records/min (any label) in the *real* day (≈10× the median benign records/min, ~100); contiguous minutes only. In a scenario (thinned) stream, t_a / t_e are the first / last attack record
+inside the flood interval. Grace = `w` + 10 s. Attack-labeled records outside flood phases
 ("trickle") are reported separately: `R_flow_outside_episodes`.
 
 **False alarm** = alarm whose window lies outside every episode interval [t_a, t_e + grace] **and** in which

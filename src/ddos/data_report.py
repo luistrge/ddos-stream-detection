@@ -93,7 +93,9 @@ def main() -> None:
         md += [f"| {r['label']} | {r['n']:,} | {r['peak_per_min']:,} | {r['flood_minutes']} | {100 * r['share_in_flood']:.2f}% |"
                for r in prof.iter_rows(named=True)]
         md += ["", "Flood phases (evaluation episodes, D-009):", "", "| label | from | to |", "|---|---|---|"]
-        md += [f"| {r['label']} | {hms(r['lo'])} | {hms(r['hi'])} |" for r in fl.iter_rows(named=True)]
+        md[-2] = "| dominant label | from | to | labels present |"
+        md[-1] = "|---|---|---|---|"
+        md += [f"| {r['label']} | {hms(r['lo'])} | {hms(r['hi'])} | {r['labels']} |" for r in fl.iter_rows(named=True)]
         low = prof.filter(pl.col("flood_minutes") == 0)["label"].to_list()
         md += ["", f"Labels with no flood phase (reported by per-flow recall only): {', '.join(low) or 'none'}."]
         md += ["", f"Label runs (gap 60 s, ≥50 flows; {d['episodes_minor']} minor runs omitted):", "",

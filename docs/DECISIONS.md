@@ -57,9 +57,11 @@ Format: **what** was decided · **alternatives discarded** · **why**.
   (attackers and victims are a handful of fixed IPs in CIC-DDoS2019).
 - Why: Limitation 1; the entropy variant is kept as an ablation to measure what it adds.
 
-## D-009 Episodes = flood phases (≥1000 records/min of the label), not label spans
-- What: ground-truth episodes are the minutes where a label has ≥1000 records/min (≈10× the median
-  benign records/min) merged across ≤2 quiet minutes; D is measured from the first record of the flood
+## D-009 Episodes = flood phases (≥1000 attack records/min), not label spans
+- What: ground-truth episodes are the stream-time minutes with ≥1000 attack records/min, any label (≈10×
+  the median benign records/min), contiguous minutes only (a quiet minute ends the episode), named by the dominant label. (A first
+  per-label version produced 1–2-minute fragments at file boundaries, where a flood continues under the
+  next file's label; total attack rate avoids them.) D is measured from the first record of the flood
   phase. Attack-labeled records outside floods ("trickle") count in per-flow recall and are reported
   separately.
 - Discarded: label spans (gap-based). In CIC-DDoS2019 each label spans its whole file slice (e.g.

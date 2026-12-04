@@ -66,27 +66,22 @@ Flood profile (≥1000 records/min; benign median 99.5 records/min):
 
 Flood phases (evaluation episodes, D-009):
 
-| label | from | to |
-|---|---|---|
-| DrDoS_NTP | 10:36:00 | 10:49:00 |
-| DrDoS_DNS | 10:54:00 | 11:03:00 |
-| DrDoS_DNS | 11:06:00 | 11:17:00 |
-| DrDoS_DNS | 11:22:00 | 11:23:00 |
-| DrDoS_LDAP | 11:22:00 | 11:33:00 |
-| DrDoS_MSSQL | 11:32:00 | 11:33:00 |
-| DrDoS_MSSQL | 11:37:00 | 11:48:00 |
-| DrDoS_NetBIOS | 11:47:00 | 12:01:00 |
-| DrDoS_SNMP | 12:00:00 | 12:01:00 |
-| DrDoS_SNMP | 12:13:00 | 12:24:00 |
-| DrDoS_SSDP | 12:23:00 | 12:37:00 |
-| DrDoS_UDP | 12:36:00 | 12:38:00 |
-| DrDoS_UDP | 12:54:00 | 13:05:00 |
-| UDP-lag | 13:04:00 | 13:06:00 |
-| UDP-lag | 13:11:00 | 13:12:00 |
-| UDP-lag | 13:29:00 | 13:31:00 |
-| Syn | 13:30:00 | 13:35:00 |
-| TFTP | 13:34:00 | 13:35:00 |
-| TFTP | 13:39:00 | 14:06:00 |
+| dominant label | from | to | labels present |
+|---|---|---|---|
+| DrDoS_NTP | 10:36:00 | 10:49:00 | DrDoS_NTP |
+| DrDoS_DNS | 10:54:00 | 10:58:00 | DrDoS_DNS |
+| DrDoS_DNS | 10:59:00 | 11:01:00 | DrDoS_DNS |
+| DrDoS_DNS | 11:02:00 | 11:03:00 | DrDoS_DNS |
+| DrDoS_DNS | 11:06:00 | 11:17:00 | DrDoS_DNS |
+| DrDoS_LDAP | 11:22:00 | 11:33:00 | DrDoS_LDAP;DrDoS_MSSQL;DrDoS_DNS |
+| DrDoS_MSSQL | 11:37:00 | 11:48:00 | DrDoS_MSSQL;DrDoS_NetBIOS |
+| DrDoS_NetBIOS | 11:50:00 | 12:01:00 | DrDoS_NetBIOS;DrDoS_SNMP |
+| DrDoS_SNMP | 12:13:00 | 12:24:00 | DrDoS_SNMP;DrDoS_SSDP |
+| DrDoS_SSDP | 12:26:00 | 12:38:00 | DrDoS_SSDP;DrDoS_UDP |
+| DrDoS_UDP | 12:54:00 | 13:06:00 | DrDoS_UDP;UDP-lag;WebDDoS |
+| UDP-lag | 13:11:00 | 13:13:00 | UDP-lag;WebDDoS |
+| Syn | 13:29:00 | 13:35:00 | Syn;UDP-lag;TFTP;WebDDoS |
+| TFTP | 13:39:00 | 14:06:00 | TFTP |
 
 Labels with no flood phase (reported by per-flow recall only): WebDDoS.
 
@@ -143,14 +138,13 @@ Flood profile (≥1000 records/min; benign median 80.0 records/min):
 
 Flood phases (evaluation episodes, D-009):
 
-| label | from | to |
-|---|---|---|
-| NetBIOS | 10:01:00 | 10:10:00 |
-| Portmap | 10:01:00 | 10:02:00 |
-| LDAP | 10:21:00 | 10:30:00 |
-| MSSQL | 10:34:00 | 10:46:00 |
-| UDP | 10:52:00 | 11:04:00 |
-| Syn | 11:29:00 | 11:38:00 |
+| dominant label | from | to | labels present |
+|---|---|---|---|
+| NetBIOS | 10:01:00 | 10:10:00 | NetBIOS;Portmap |
+| LDAP | 10:21:00 | 10:30:00 | LDAP |
+| MSSQL | 10:34:00 | 10:46:00 | MSSQL |
+| UDP | 10:52:00 | 11:04:00 | UDP;MSSQL |
+| Syn | 11:29:00 | 11:38:00 | Syn;UDPLag |
 
 Labels with no flood phase (reported by per-flow recall only): UDPLag.
 
