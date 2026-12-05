@@ -138,3 +138,23 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   with the replay speed. Fix: density matched to λ (thinning/replication per rate), so event time ≈ wall time.
 
 - **[TEST-DAY ACCESS]** run `p6_novelty_test-20261205T045554Z`: novelty breakdown of p6_classifier_final-20261205T002117Z/lgbm_full on 03-11
+
+- **[TEST-DAY ACCESS]** run `p6_sweep_test_seeds-20261205T050902Z`: sim_sweep on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
+
+### Methodology review response (2026-12-05) — docs/METHOD_REVIEW.md (3 BLOCKER, 11 MAJOR)
+- **Metric changes (before re-running anything):** an episode is detected only by a *true* alarm (alarming window
+  contains attack records labeled attack); t_a = first attack record at or after the per-second flood onset (≥ 16.7
+  attack rec/s, same threshold as per minute); episodes with < 50 records in a thinned stream are minor; delay also
+  reported in windows and from flow start; false alarms reported three ways (unjustified outside episodes; all outside
+  episodes; in attack-free windows) plus a chance-detection baseline; recovery measured with a 2-min rolling mean.
+- **Baselines:** static rate threshold selected by the same criterion; inverted hand-off with a non-freezing
+  (contaminated) reference; causal Pandey-style quartile rule (rolling 1-h history; log-rate and dst-IP entropy).
+- **p3_sweep_val_seeds-20261205T050443Z (validation, 20 seeds).** Hypothesis: D-014 θ = 1.5 stays selected; static is
+  competitive only at the real ratio. **Result:** selection (rq1_selection_seeds.csv) again picks D-014 θ = 1.5
+  (mean C 2.837) before static θ = 4 (3.091). 10:1: D-014 f 0.642 / R 0.913 vs static θ 4 f 0.991 / R 0.925;
+  inverted (contaminated) FPR 2–58%; quartile rules FPR 51–64%; D-014 chance-detection probability ≤ 0.035.
+- **p6_sweep_test_seeds / p6_rq3_test_s0..4 [TEST-DAY ACCESS] — hypotheses (before running):** on 03-11 D-014 keeps
+  R_episode = 1 with true alarms in all scenarios; static θ = 4 sends more at 10:1 and its false alarms grow with the
+  benign volume; quartile/inverted baselines have FPR ≥ 10× D-014's. RQ3: a ramp attack contaminates the
+  contaminated reference more slowly but still; D-014 holds with ramps (the first alarm opens the hold) and pulses;
+  the static threshold does not adapt to a ×3 legitimate shift (f stays high).
