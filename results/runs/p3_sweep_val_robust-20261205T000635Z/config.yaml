@@ -1,0 +1,249 @@
+kind: sim_sweep
+seed: 0
+day: 01-12
+train_day: 01-12
+preds: p2_classifiers-20261204T235223Z/lgbm_full
+threshold: 0.5
+c_clf: 3.137
+w: 5.0
+eval_t0: 45417.0
+scenarios:
+- real
+- '1:10'
+- '1:1'
+- '10:1'
+detectors:
+- name: classify_all
+  mode: classify_all
+  policy: protected
+  thetas:
+  - 4.0
+- name: zmax_prot_robust
+  mode: two_stage
+  score: zmax
+  policy: protected
+  admit_max: 2.0
+  clip_c: 3.0
+  thetas:
+  - 1
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+  - 5
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+- name: zmax_san_robust
+  mode: two_stage
+  score: zmax
+  policy: sanitized
+  admit_max: 2.0
+  clip_c: 3.0
+  thetas:
+  - 1
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+  - 5
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+- name: zmax_cont_clip
+  mode: two_stage
+  score: zmax
+  policy: contaminated
+  clip_c: 3.0
+  thetas:
+  - 1
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+  - 5
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+- name: ratez_prot_robust
+  mode: two_stage
+  score: rate_z
+  policy: protected
+  admit_max: 2.0
+  clip_c: 3.0
+  thetas:
+  - 1
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+  - 5
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+- name: cusum_prot
+  mode: two_stage
+  score: cusum
+  policy: protected
+  cusum_k: 2.0
+  thetas:
+  - 4
+  - 6
+  - 8
+  - 10
+  - 12
+  - 14
+  - 16
+  - 18
+  - 20
+  - 22
+  - 24
+  - 28
+  - 32
+  - 40
+  - 48
+  - 64
+- name: cusum_prot_robust
+  mode: two_stage
+  score: cusum
+  policy: protected
+  cusum_k: 2.0
+  admit_max: 4.0
+  clip_c: 3.0
+  thetas:
+  - 4
+  - 6
+  - 8
+  - 10
+  - 12
+  - 14
+  - 16
+  - 18
+  - 20
+  - 22
+  - 24
+  - 28
+  - 32
+  - 40
+  - 48
+  - 64
+- name: cusum_san_robust
+  mode: two_stage
+  score: cusum
+  policy: sanitized
+  cusum_k: 2.0
+  admit_max: 4.0
+  clip_c: 3.0
+  thetas:
+  - 4
+  - 6
+  - 8
+  - 10
+  - 12
+  - 14
+  - 16
+  - 18
+  - 20
+  - 22
+  - 24
+  - 28
+  - 32
+  - 40
+  - 48
+  - 64
+- name: static_two_stage
+  mode: two_stage
+  score: static
+  policy: protected
+  thetas:
+  - 2
+  - 3
+  - 5
+  - 10
+  - 15
+  - 20
+  - 30
+  - 50
+  - 100
+  - 200
+  - 500
+- name: zmax_filter_only_robust
+  mode: filter_only
+  score: zmax
+  policy: protected
+  admit_max: 2.0
+  clip_c: 3.0
+  thetas:
+  - 1
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+  - 5
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+- name: cusum_filter_only_robust
+  mode: filter_only
+  score: cusum
+  policy: protected
+  cusum_k: 2.0
+  admit_max: 4.0
+  clip_c: 3.0
+  thetas:
+  - 4
+  - 6
+  - 8
+  - 10
+  - 12
+  - 14
+  - 16
+  - 18
+  - 20
+  - 22
+  - 24
+  - 28
+  - 32
+  - 40
+  - 48
+  - 64
+- name: zmax_inverted_robust
+  mode: inverted
+  score: zmax
+  policy: protected
+  admit_max: 2.0
+  clip_c: 3.0
+  thetas:
+  - 1
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+  - 5
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
