@@ -10,21 +10,6 @@
 | `final/tables/` | LaTeX tables **generated** by `make figures` (`src/ddos/figures.py`) and `python -m ddos.rq2`; never edited by hand. |
 | `final/figures/` | Figures (PDF) **generated** by `make figures`, except the TikZ diagrams (Figs. 1, 3, 4, 5), which are drawn in the `.tex` files. |
 
-## Building
-
-```bash
-make figures      # regenerate figures and tables from results/
-make paper        # English  → paper/final/paper_final.pdf   (pdfLaTeX via latexmk)
-make paper-es     # Spanish  → paper/final/paper_final_es.pdf
-make clean-aux    # remove LaTeX auxiliary files
-```
-
-The layout was checked page by page with pdfLaTeX (`latexmk -pdf`). Float placement is tuned in the
-preamble (`\topfraction`, `\dbltopfraction`, counters, `dblfloatfix`) and a `\FloatBarrier` (package
-`placeins`) before the Conclusion keeps every figure and table of the evaluation before it; the large
-two-column floats of RQ2/RQ3 are defined slightly earlier in the source so that they appear next to the
-text that cites them.
-
 ## What changed from Entrega 2
 
 - The design, evaluation and conclusion sections are new; the introduction and problem formulation now

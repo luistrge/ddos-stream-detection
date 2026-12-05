@@ -173,10 +173,10 @@ and a git tag.
 └── CLAUDE.md        working rules for the AI agents (hard rules, commands, agent policy)
 ```
 
-## 7. Reproducing
+## 7. Reproducing the evaluation
 
 Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), Docker (≥ 10 CPUs and ~12 GB for RQ2),
-Java 17 for local Spark tests, a TeX distribution with `latexmk`.
+Java 17 for local Spark tests.
 
 ```bash
 uv sync --group dev                       # Python 3.10–3.11 environment from uv.lock
@@ -197,9 +197,8 @@ bash experiments/run_rq2_campaign.sh     # or: make bench CONFIG=experiments/con
 uv run python -m ddos.rq2                 # → results/tables/rq2_*.csv, paper/final/tables/tab_rq2.tex
 make down
 
-# 4. figures, tables and paper
-make figures                              # → paper/final/{figures,tables}, results/tables/figures_data.json
-make paper && make paper-es               # → paper/final/paper_final.pdf, paper_final_es.pdf
+# 4. figures and tables of the evaluation
+make figures                              # → figures, tables and results/tables/figures_data.json
 ```
 
 Test-day configurations (`p6_*`, `p7_*_test`) refuse to run unless they are frozen; each run appends its
