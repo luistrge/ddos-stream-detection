@@ -89,3 +89,10 @@ Format: **what** was decided · **alternatives discarded** · **why**.
   reported on feature vectors unseen in training.
 - Discarded: deny-list only; trusting config discipline.
 - Why: leakage-auditor findings F1–F8.
+
+## D-012 Stage-2 classifier: LightGBM (200 trees, 63 leaves) on 65 features; cheap alternative top-8
+- What: `lgbm_full` from run p2_classifiers-20261204T235223Z is the classifier of the two-stage detector;
+  `lgbm_top8` is used as a second cost lever in RQ1. Threshold 0.5 (not tuned).
+- Discarded: logreg (most expensive and worst FPR), tree_d8 (cheapest, but recall 0.0004 on unseen Syn),
+  no-TCP-fingerprint model as primary (3× FPR; kept as ablation).
+- Why: explicit criterion = lowest validation FPR at the highest recall, then cost; all choices on 01-12.
