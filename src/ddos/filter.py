@@ -47,6 +47,7 @@ class DetectorConfig:
     hold_exit: int = 12  # alarm_hold: consecutive calm windows (score <= admit_max or theta, unflagged) to resume
     max_freeze_epochs: int = 30
     alarm_min: int = 3  # min flows labeled attack by the classifier for an alarm
+    alarm_frac: float = 0.0  # and min share of the window's records labeled attack (0 = absolute rule only)
     admit_max: float | None = None  # guard band: windows scoring above this are not admitted (None = theta)
     clip_c: float | None = None  # Huber clipping of admitted values (reference.Reference.clip_c)
     ref_init: dict | None = None  # optional steady-state reference {mean, var, n_updates} (RQ2 bench warm start)
@@ -171,7 +172,10 @@ class Detector:
         if c.mode == "filter_only" or (c.mode == "inverted" and f):
             alarm, label_all = f, f
         else:
-            alarm, label_all = bool(sent and (n_pred_attack or 0) >= c.alarm_min), False
+            n_win = float(np.expm1(x_all[0]) * c.w)  # records in the window (x_all[0] = log1p(n / w))
+            npa = n_pred_attack or 0
+            alarm = bool(sent and npa >= c.alarm_min and npa >= c.alarm_frac * n_win - 1e-9)
+            label_all = False
         judged = f if c.protect_on == "flag" else alarm
         if c.protect_on == "alarm_hold":
             if alarm:
