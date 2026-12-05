@@ -226,3 +226,5 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   *Note (results-verifier):* the replayed portion is [t_from, t_from + dur) — 300 s (240 s for the real-time flood) —
   not the config's t_to: benign-dominant 14:30–14:35 (390 benign + 136 TFTP records, rho0 1.7533), flood 11:07–11:12
   (2,559,785 DrDoS_DNS + 425 benign, rho0 8,534). Paper text corrected accordingly.
+  *Note (leakage audit, 2026-12-05):* no BLOCKER/MAJOR. The flood slice is before t_split (in-sample for the split
+  model; D-011 guard deviation) — RQ2 reports only mu, delay, M, C from it; stated in the paper and LIMITATIONS.

@@ -40,6 +40,10 @@ linked to run ids.
    streams are density-scaled copies of 5-min slices (benign-dominant 14:30-14:35, rho0 1.75 rec/s, k up to ~18,000;
    DNS flood 11:07-11:12), so record diversity is far below real traffic at those rates; one 16k run (two_stage N=2
    rep 1) failed in the producer (send errors) and that condition has 2 repeats instead of 3.
+   The flood slice (11:02–11:12 incl. warm prefix) is before t_split, i.e. in the validation classifier's training
+   part (deviation from the D-011 guard, accepted because RQ2 reports no quality metric from it; the per-window
+   decisions there may depend on in-sample predictions). Density-scaled copies are shifted up to ±30 s (±2 s flood),
+   so detection timing must not be read from these runs.
 6. **Memory.** *Mitigation:* polars lazy/streaming ingestion (peak RSS 8.3 GB for 30 GB of CSV); window
    state bounded by the watermark (pending flows only for open windows); M measured from container cgroups
    (sampled max of memory.current; lifetime memory.peak reported separately). *Cannot resolve:* JVM memory
