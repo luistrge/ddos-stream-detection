@@ -3,7 +3,7 @@ PY := uv run python
 CONFIG ?=
 export JAVA_HOME ?= /opt/homebrew/opt/openjdk@17
 
-.PHONY: help test test-all lint data sim stream up down figures paper paper-es clean-aux
+.PHONY: bench help test test-all lint data sim stream up down figures paper paper-es clean-aux
 
 help:
 	@grep -E '^[a-z-]+:' Makefile | cut -d: -f1
@@ -30,6 +30,9 @@ down:
 
 stream:          ## make stream CONFIG=experiments/configs/stream_x.yaml (job inside spark-driver)
 	docker compose exec spark-driver /opt/spark/bin/spark-submit --master spark://spark-master:7077 /app/streaming/job.py --config /app/$(CONFIG)
+
+bench:           ## make bench CONFIG=experiments/configs/p5_bench_smoke.yaml (RQ2 harness; plugged in!)
+	PYTHONPATH=src:. $(PY) -m streaming.bench $(CONFIG)
 
 figures:
 	$(PY) -m ddos.figures
