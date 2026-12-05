@@ -1,6 +1,6 @@
 # STATUS (2026-12-05)
 
-- **Phase:** 7 closed (PR #5 merged, tags phase-5/6/7): all RQs answered; paper EN (17 pp) and ES (18 pp) complete, no placeholders.
+- **Phase:** 7 closed (PR #5 merged, tags phase-5/6/7): all RQs answered; paper EN (17 pp) and ES (19 pp) complete, no placeholders.
 - **Done since last status:** O(1) Spark engine + density-matched bench (D-018); RQ2 campaign p5_rq2_{costmodel,
   benign,flood} finished 2026-12-05 14:27Z (36 saturation, 41 real-time, 12 cost-model runs; 1 producer failure);
   `python -m ddos.rq2` tables/summary; fig_rq2 rewritten; RQ2 text in EN and ES; D-018, LIMITATIONS, EXPERIMENTS.

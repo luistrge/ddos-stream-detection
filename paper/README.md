@@ -4,7 +4,7 @@
 |---|---|
 | `entrega2/` | Entrega 2 (state of the art), as graded. **Read-only** (a hook blocks edits); the final paper starts from it. |
 | `final/paper_final.tex` / `.pdf` | Final paper, English, IEEEtran conference format (17 pages). |
-| `final/paper_final_es.tex` / `.pdf` | Faithful Spanish translation (18 pages); same figures and tables. |
+| `final/paper_final_es.tex` / `.pdf` | Faithful Spanish translation (19 pages); same figures and tables. |
 | `final/parts/` | English sections: `front.tex` (abstract, introduction, problem), `dataset.tex`, `related.tex`, `discussion.tex` (gaps and evaluation practices), `design.tex`, `evaluation.tex` (setup, RQ1–RQ3, threats), `conclusion.tex`, `bib.tex`. `*_e2.tex` are the Entrega 2 versions kept for comparison. |
 | `final/parts_es/` | The same sections in Spanish. |
 | `final/tables/` | LaTeX tables **generated** by `make figures` (`src/ddos/figures.py`) and `python -m ddos.rq2`; never edited by hand. |
