@@ -112,3 +112,19 @@ Format: **what** was decided · **alternatives discarded** · **why**.
   contaminated (collapses at θ ≥ 1.5 on the real ratio), address entropies (improve the 10:1 curve by up
   to ~0.06 R at f ≈ 0.3 but cannot be shown not to learn the testbed; Limitation 1), w = 2 s (noisier).
 - Why: lowest cost that keeps detection equal to classifying everything, chosen on validation only.
+
+## D-014 Final detector design (supersedes D-013) — policy chosen by RQ3, θ by the RQ1 criterion
+- What: w = 10 s; z-max score over log-rate + 6 window means; EWMA reference (α = 0.1 per 60-s epoch),
+  Huber clipping ±3 sd; **protection judged by the two-stage outcome with hysteresis** (`alarm_hold`): a
+  window is kept out of the reference if it raised a confirmed alarm (≥ 3 flows labeled attack by the
+  classifier) or while the detector is in "attack hold" (entered on an alarm, left after 12 consecutive
+  calm windows = 2 min with score ≤ 2 and no flag); θ = 1.5 (src/ddos/analysis.py over
+  p3_sweep_val_hold_w10 / _w5 and earlier sweeps; results/tables/rq1_selection.csv).
+- Discarded: flag-based protection (D-013): freezes through truncation bias even without attack (sends
+  86–88% of benign-only windows) and never recovers after a legitimate level shift; plain alarm-based
+  protection: contaminated by sub-threshold windows of low-intensity attacks; max-freeze: forced
+  re-admission contaminates attacks longer than T_max; sanitized: admits flows of unseen attacks that the
+  classifier mislabels; contaminated: absorbs floods within 5–15 min.
+- Why: among non-freezing policies, the only one whose recall does not decay with attack duration at
+  every tested intensity (RQ3 validation runs p4_rq3_val_final-20261205T001701Z); θ then chosen by the
+  fixed RQ1 criterion. Price: at θ = 1.5 about 44% of benign-only windows are sent to the classifier.

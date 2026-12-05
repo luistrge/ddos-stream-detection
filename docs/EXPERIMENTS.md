@@ -83,3 +83,11 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   by the two-stage outcome (window excluded only if it raised an alarm), no guard band, Huber clipping.
   Re-run the Phase 3 sweep (`p3_sweep_val_v3`) and RQ3. Hypothesis: alarm-based protection keeps the
   benign-only flag rate near the contaminated one (~0.2 at θ 2.5) while excluding flood windows.
+- **Runs:** `p4_rq3_val_v2-*` (alarm-based), `p4_rq3_val_v3-20261205T001524Z` (hold), sweeps
+  `p3_sweep_val_hold_w5/_w10-*`, `p4_rq3_val_final-20261205T001701Z` (θ = 1.5). **Result:** alarm-based
+  protection does not freeze (benign-only f equals the contaminated reference's) and is robust at full
+  intensity; without hysteresis it fails at low intensity (R ≤ 0.09 at θ 2.5). With hysteresis and θ = 1.5:
+  R_attack ≥ 0.93 for every duration (5–240 min) and intensity (≈1×, ≈6×, full); contaminated decays
+  (full: 1.00 → 0.26; ≈1×: 0.84 → 0.24); flag-based: f after a legitimate ×2/×3 shift stays 0.997–1.0.
+- **Decision:** D-014 (final design). Hypothesis H3 confirmed for contamination and freezing; the
+  remedy is to judge "attack" with the full two-stage decision plus hysteresis rather than the filter flag.

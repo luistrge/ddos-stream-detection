@@ -406,10 +406,10 @@ def rq3(cfg: dict, run) -> dict:
             name = kw.pop("name")
             Wd, _ = run_detector(Ws, DetectorConfig(**kw), WINDOW_STATS)
             aft = Wd.filter(pl.col("k") >= ks).with_columns(((pl.col("k") - ks) * w / 60).alias("min_after"))
+            f_before = float(Wd.filter((pl.col("k") < ks) & pl.col("warm"))["sent"].mean())
             roll = aft["sent"].rolling_mean(window_size=int(600 / w), min_samples=1).to_numpy()
-            rec = np.where(roll[int(600 / w):] < 0.1)[0]
-            shift_rows.append({"shift_factor": fac, "policy": name,
-                               "f_before": float(Wd.filter((pl.col("k") < ks) & pl.col("warm"))["sent"].mean()),
+            rec = np.where(roll[int(600 / w):] <= f_before + 0.05)[0]  # back to the pre-shift level (+5 pp)
+            shift_rows.append({"shift_factor": fac, "policy": name, "f_before": f_before,
                                "f_after_1h": float(aft.filter(pl.col("min_after") < 60)["sent"].mean()),
                                "f_after_2h": float(aft.filter((pl.col("min_after") >= 60) & (pl.col("min_after") < 120))["sent"].mean()),
                                "minutes_to_recover": float((rec[0] + int(600 / w)) * w / 60) if rec.size else None,
