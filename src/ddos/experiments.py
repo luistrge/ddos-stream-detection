@@ -422,3 +422,32 @@ def rq3(cfg: dict, run) -> dict:
     if shift_rows:
         run.save_table(pl.DataFrame(shift_rows), "shift")
     return {"n_rows": len(rows), "attack": att, "probe": prb}
+
+
+def classifier_novelty(cfg: dict, run) -> dict:
+    """Test-day predictions split by whether the record's feature vector also occurs in the training day
+    (exact match on the model's features; audit 2 finding 1). Reads saved predictions; fits nothing."""
+    preds, train_day, test_day = cfg["preds"], cfg.get("train_day", "01-12"), cfg.get("test_day", "03-11")
+    check_test_access(cfg, run, test_day, f"novelty breakdown of {preds} on {test_day}")
+    meta = json.loads((PREDS / preds / f"{test_day}.json").read_text())
+    assert meta["data"] == data_fingerprint(test_day)
+    feats, thr = meta["features"], meta["threshold"]
+    seen = _hash_features(scan_day(train_day), feats).unique().collect(engine="streaming")["h"]
+    lf = scan_day(test_day)
+    hv = pl.concat([lf.select("rid", "y", "label").collect(), _hash_features(lf, feats).collect()], how="horizontal")
+    p = pl.read_parquet(PREDS / preds / f"{test_day}.parquet")
+    d = hv.join(p, on="rid").with_columns((~pl.col("h").is_in(seen)).alias("novel"), (pl.col("p") >= thr).alias("pred"))
+    tab = (d.group_by(["label", "novel"]).agg(pl.len().alias("n"), pl.col("pred").mean().alias("frac_pred_attack"))
+           .sort(["label", "novel"]))
+    run.save_table(tab, "novelty_by_label")
+    out = {"distinct_train_vectors": len(seen)}
+    for cls, name in ((1, "attack"), (0, "benign")):
+        x = d.filter(pl.col("y") == cls)
+        out[f"{name}_share_novel"] = float(x["novel"].mean())
+        for nv in (True, False):
+            z = x.filter(pl.col("novel") == nv)
+            out[f"{name}_{'novel' if nv else 'seen'}_frac_pred_attack"] = float(z["pred"].mean()) if z.height else None
+            out[f"{name}_{'novel' if nv else 'seen'}_n"] = z.height
+    out["by_label"] = {f"{r['label']}|{'novel' if r['novel'] else 'seen'}": {"n": r["n"], "frac_pred_attack": r["frac_pred_attack"]}
+                       for r in tab.iter_rows(named=True)}
+    return out
