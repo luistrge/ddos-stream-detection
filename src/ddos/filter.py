@@ -49,6 +49,7 @@ class DetectorConfig:
     alarm_min: int = 3  # min flows labeled attack by the classifier for an alarm
     admit_max: float | None = None  # guard band: windows scoring above this are not admitted (None = theta)
     clip_c: float | None = None  # Huber clipping of admitted values (reference.Reference.clip_c)
+    ref_init: dict | None = None  # optional steady-state reference {mean, var, n_updates} (RQ2 bench warm start)
 
     def __post_init__(self):
         assert self.mode in MODES, self.mode
@@ -81,6 +82,10 @@ class Detector:
         self.ref = Reference(dim=len(all_stats), alpha=cfg.alpha, var_floor=cfg.var_floor,
                              policy=cfg.policy, max_freeze_epochs=cfg.max_freeze_epochs, clip_c=cfg.clip_c)
         self.wpe = int(round(cfg.epoch / cfg.w))  # windows per epoch
+        if cfg.ref_init:
+            self.ref.mean = np.array(cfg.ref_init["mean"], dtype=float)
+            self.ref.var = np.array(cfg.ref_init["var"], dtype=float)
+            self.ref.n_updates = int(cfg.ref_init["n_updates"])
         self.cusum = 0.0
         self._last_decided: int | None = None
         self._last_closed: int | None = None
