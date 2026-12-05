@@ -7,6 +7,6 @@
 - **RQ2 key results:** mu_sat two-stage 61,051 -> 125,433 rec/s (N 1 -> 4, benign-dominant), speed-up 2.05;
   8k rec/s sustained in 24/24 runs, delay p50 2.3-3.3 s; classification ~9% of Spark per-record cost
   (C(f) = 109.7 + 10.5 f), so the filter does not raise Spark throughput (0.85-0.98 x classify-all).
-- **Next:** only Luis's TODOs (below) and a final read of the PDF.
+- **Next:** only the search-engine TODO (below) and a final read of the PDF. READMEs in every folder (2026-12-05).
 - **TODO(Luis):** search engines/databases, search strings and dates (paper/final/parts/related.tex). Exclusion reasons for LUCID, Gumaste, SSK-DDoS written from the PDFs (2026-12-05).
 - **Resume:** `claude --continue`; re-read CLAUDE.md, this file, docs/DECISIONS.md (D-014..D-018).
