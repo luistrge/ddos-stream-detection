@@ -20,7 +20,7 @@ TOL = 0.03
 RUNS = {
     5.0: ["p3_sweep_val_robust", "p3_sweep_val"],
     2.0: ["p3_ablation_w2"],
-    10.0: ["p3_ablation_w10"],
+    10.0: ["p3_ablation_w10", "p3_sweep_val_v3"],
 }
 
 
@@ -50,6 +50,7 @@ def select(t: pl.DataFrame, tol: float = TOL) -> pl.DataFrame:
     g = (x.group_by(["run_id", "w", "detector", "theta"])
          .agg(pl.col("ok").all().alias("ok_all"), pl.col("f_sent").mean().alias("f_mean"),
               pl.col("C").mean().alias("C_mean"), pl.col("D_median").median().alias("D_med"),
+              pl.col("f_windows_attack_free").mean().alias("f_attack_free_mean"),
               pl.len().alias("n_scen")))
     g = g.filter(pl.col("ok_all") & (pl.col("n_scen") == 4)).sort(["f_mean", "D_med"])
     best = g.group_by(["run_id", "w", "detector"]).agg(pl.all().first()).sort(["f_mean", "C_mean"])

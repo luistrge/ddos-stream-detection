@@ -71,3 +71,15 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   probe is detected. Max-freeze: recall drops after T_max = 10 min of freezing. Sanitized ≈ protected here
   (TFTP is well classified). Legitimate ×2/×3 shift: protected references freeze (f stays ≈ 1 after the
   shift), max-freeze recovers after ≈ T_max, contaminated recovers fastest.
+- **Run:** `p4_rq3_val-20261205T001057Z`. **Result:** on the benign-only background (before any attack) the
+  fraction of windows sent is 0.20 (contaminated), 0.55 (protected basic), 0.88 (protected robust): flag-based
+  protection **freezes without any attack** (truncation bias: excluding every window above θ shrinks the
+  variance, which flags more windows). Contaminated absorbs the full-intensity flood: R 1.00 (5 min) → 0.30
+  (15 min) → 0.03 (240 min); the probe 60 min later is caught with R 0.40. At ~6× and ~1× benign intensity
+  contaminated never detects well (R ≤ 0.07). Protected basic at ~1× intensity is contaminated by a 240-min
+  attack (R 0.50, probe R 0.03). Sanitized fails at low intensity (R 0.02–0.27): misclassified flows
+  admitted. Legitimate ×3 shift: protected robust never recovers (f = 1.0 after the shift).
+- **Decision:** the selected design (D-013) is invalid: it hides a freeze. New candidate: protection judged
+  by the two-stage outcome (window excluded only if it raised an alarm), no guard band, Huber clipping.
+  Re-run the Phase 3 sweep (`p3_sweep_val_v3`) and RQ3. Hypothesis: alarm-based protection keeps the
+  benign-only flag rate near the contaminated one (~0.2 at θ 2.5) while excluding flood windows.
