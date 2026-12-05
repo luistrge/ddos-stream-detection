@@ -1,0 +1,31 @@
+kind: classifier
+frozen: true
+final: true
+seed: 0
+train_day: 01-12
+test_day: 03-11
+t_split: 45417.0
+per_label: 200000
+write_preds: true
+models:
+- name: lgbm_full
+  kind: lgbm
+  features: all
+  params:
+    n_estimators: 200
+    num_leaves: 63
+    learning_rate: 0.05
+- name: lgbm_top8
+  kind: lgbm
+  features: top8
+  params:
+    n_estimators: 50
+    num_leaves: 31
+    learning_rate: 0.1
+- name: lgbm_no_tcpfp
+  kind: lgbm
+  features: no_tcpfp
+  params:
+    n_estimators: 200
+    num_leaves: 63
+    learning_rate: 0.05

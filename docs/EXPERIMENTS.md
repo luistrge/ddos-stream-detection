@@ -98,3 +98,9 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
 - **Hypotheses (before running):** classifier R on 03-11 lower than on validation for the unseen Portmap
   (but Syn is now in training); detector D-014 reaches the same R_episode as classify-all with f ≈ 1 at the
   real ratio and f < 1 at 10:1; RQ3 on the Syn flood reproduces the validation ordering of policies.
+
+- **[TEST-DAY ACCESS]** run `p6_classifier_final-20261205T002117Z`: final classifier lgbm_full evaluated on 03-11
+
+- **[TEST-DAY ACCESS]** run `p6_classifier_final-20261205T002117Z`: final classifier lgbm_top8 evaluated on 03-11
+
+- **[TEST-DAY ACCESS]** run `p6_classifier_final-20261205T002117Z`: final classifier lgbm_no_tcpfp evaluated on 03-11
