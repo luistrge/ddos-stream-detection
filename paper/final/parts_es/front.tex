@@ -1,0 +1,84 @@
+\begin{abstract}
+Los ataques DDoS terminan en su mayoría en pocos minutos, por lo que deben detectarse de forma automática y temprana, sobre volúmenes de tráfico en los que analizar cada flujo con un modelo de aprendizaje automático es costoso. Formulamos la detección temprana sobre un flujo continuo de alto volumen de registros de flujos como un problema multiobjetivo en el que se equilibran el retardo, los falsos positivos, los ataques no detectados y el costo de procesamiento, bajo restricciones de rendimiento y memoria, y lo estudiamos con un detector de dos etapas que se ejecuta sobre Kafka y Spark Structured Streaming: un filtro ligero por ventanas envía solo el tráfico sospechoso a un clasificador de flujos LightGBM, y la referencia de normalidad del filtro se protege de lo que el detector juzga como un ataque. Sobre CIC-DDoS2019, entrenando con un día y evaluando con el otro, con configuraciones congeladas y 20 semillas de reproducción, analizar menos no ahorra nada con la proporción real del conjunto de datos, donde casi todos los registros pertenecen a una inundación. Cuando el clasificador se transfiere (validación sobre el día de entrenamiento), el filtro reduce el costo de clasificación en 34\% con una mezcla benigno-ataque de 10:1 y una pérdida relativa de recall de 1.4\%, mientras que un umbral estático calibrado casi no ahorra nada. En el día de prueba la tasa de falsos positivos del clasificador sube de 0.02\% a 3\%; con una regla de alarma absoluta, las falsas alarmas resultantes mantienen cerrada la referencia protegida y eliminan el ahorro, el cual una regla de alarma relativa al volumen restablece en un análisis a posteriori al precio de no detectar inundaciones de tipos no vistos. En cuanto a la referencia de normalidad, admitir todo el tráfico reciente deja entrar una inundación en pocos minutos (recall por flujo de 0.06--0.27 tras cuatro horas); excluir toda ventana sospechosa congela la referencia incluso sin ataque; excluir solo las ventanas confirmadas por el clasificador, con una breve retención tras cada alarma, mantiene el recall en 0.98--1.00 para ataques de alta intensidad en escalón, rampa y pulsos de 5 a 240 minutos, y en 0.78--0.87 con baja intensidad, salvo en las rampas lentas (0.52). RQ2-SUMMARY-PLACEHOLDER
+\end{abstract}
+
+\begin{IEEEkeywords}
+detección de DDoS, flujos de red, procesamiento distribuido de flujos, aprendizaje automático, deriva de concepto
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introducción}\label{sec:intro}
+Un ataque distribuido de denegación de servicio (DDoS) deja un servicio inaccesible inundándolo con tráfico proveniente de muchas fuentes~\cite{mirkovic}. La escala es grande y creciente: en el primer semestre de 2026, Cloudflare por sí sola mitigó 23.2 millones de ataques a la capa de red, 935 de ellos superiores a 1~Tbps~\cite{cloudflare}, y un ataque de 100~Gbps ya puede dejar fuera de línea a la mayoría de los centros de datos sin protección~\cite{cloudflare}.
+
+También es un problema de tiempo. El 90.6\% de los ataques a la capa de red de Cloudflare terminó en menos de 10 minutos~\cite{cloudflare}, y el informe afirma que no existe una ventana práctica para la intervención humana, porque para cuando una alerta llega a un analista el ataque ya ha terminado~\cite{cloudflare}. La detección debe ser, por tanto, automática y temprana. También debe ser asequible: el tráfico que hay que vigilar es grande y, en redes reales, mayormente legítimo~\cite{ring}, y los clasificadores de aprendizaje automático requieren recursos sustanciales con tales volúmenes~\cite{pandey}.
+
+Entre los trabajos que revisamos, los detectores que separan el tráfico de ataque del benigno reportan exactitud, precisión o F1 en torno a 99\% o más~\cite{awan,idhammad,banitalebi,shi,pandey}, aunque varias de estas evaluaciones son optimistas (Sección~\ref{sec:related}). Lo que estos trabajos no miden es lo que cuesta esa exactitud sobre un flujo continuo de alto volumen, y si un detector puede seguir confiando en su noción de tráfico normal cuando esa noción se aprende de tráfico reciente del que un ataque ha pasado a formar parte~\cite{sommer}. Responder ambas cuestiones indica a un operador cuánto cómputo necesita un despliegue, dónde más cómputo deja de rendir, y si las alarmas siguen siendo confiables mientras dura un ataque.
+
+\emph{Contribuciones.} Diseñamos, implementamos y evaluamos un detector de dos etapas sobre Kafka y Spark Structured Streaming, con una única implementación de la lógica de detección compartida por un simulador causal fuera de línea y el trabajo de streaming (verificada decisión por decisión), y respondemos tres preguntas de investigación sobre CIC-DDoS2019 con un protocolo de entrenar con un día y evaluar con el otro:
+\begin{itemize}
+\item \emph{RQ1 (calidad vs.\ costo).} Medimos la curva completa entre clasificar todo y usar solo el filtro, con cuatro proporciones benigno-ataque y 20 semillas, frente a un umbral estático calibrado, el traspaso invertido y una regla causal de cuartiles, y mostramos que el ahorro de un diseño que filtra primero está acotado por la proporción benigna del tráfico y, entre días, por la tasa de falsos positivos del clasificador; los diseños que etiquetan el tráfico sin clasificarlo ahorran solo al producir falsos positivos.
+\item \emph{RQ2 (escalamiento).} Medimos el rendimiento, la latencia, la memoria y el costo de CPU del detector en Spark con 1, 2 y 4 workers a medida que crece la tasa de entrada hasta que el sistema se retrasa, y lo comparamos con clasificar cada registro.
+\item \emph{RQ3 (referencia de normalidad).} Mostramos que una referencia adaptativa absorbe una inundación en pocos minutos, que protegerla con la propia marca del filtro la congela por sesgo de truncamiento, y que protegerla con la decisión de dos etapas más una retención tras cada alarma mantiene el recall estable para ataques en escalón, rampa y pulsos de 5 a 240~minutos, con dos límites: las rampas lentas de baja intensidad, y su dependencia de los falsos positivos del clasificador.
+\end{itemize}
+En el camino encontramos que las etiquetas de CIC-DDoS2019 abarcan segmentos completos de archivo, de modo que los ataques listados como de varias horas de duración son inundaciones de unos 9 y 28~minutos seguidas de horas de tráfico etiquetado de baja tasa; definimos los episodios a partir del tráfico en consecuencia (Sección~\ref{sec:dataset}).
+
+El resto del artículo se organiza como sigue. La Sección~\ref{sec:problem} formula el problema, la Sección~\ref{sec:dataset} describe el conjunto de datos y lo que medimos en él, la Sección~\ref{sec:related} revisa el trabajo relacionado y la Sección~\ref{sec:discussion} deriva las brechas abiertas. La Sección~\ref{sec:design} presenta el diseño, la Sección~\ref{sec:eval} la evaluación y la Sección~\ref{sec:conclusion} concluye.
+
+% =====================================================================
+\section{Descripción del problema}\label{sec:problem}
+
+\subsection{Contexto y tarea}
+\emph{Datos.} Un flujo es el conjunto de paquetes intercambiados entre dos extremos que comparten la misma dirección y puerto de origen y de destino y el mismo protocolo de transporte. Un exportador de flujos en la pasarela frente a los servicios protegidos (CICFlowMeter-V3 en nuestro conjunto de datos~\cite{cicpage,sharafaldin}) resume cada flujo en un registro $x_i$ con una marca de tiempo, sus identificadores y 77 características estadísticas, como conteos y longitudes de paquetes, tiempos entre llegadas, conteos de banderas TCP y tasas de paquetes~\cite{sharafaldin}. Un registro queda disponible cuando termina su flujo, por lo que lo indexamos por su tiempo de disponibilidad $t_i$ (inicio del flujo más duración del flujo). Los registros forman un flujo continuo no acotado y ordenado en el tiempo $S=\big((x_1,t_1),(x_2,t_2),\dots\big)$ que llega a una tasa de $\lambda(t)$ registros por segundo, que varía con el tiempo. Cada registro tiene una etiqueta $y_i\in\{\text{benigno},\text{ataque}\}$ que no está disponible mientras se procesa el flujo: las etiquetas del tráfico pasado solo pueden usarse fuera de línea, para entrenar modelos y evaluarlos.
+
+\emph{Ataque.} El tráfico legítimo nunca se detiene. Un ataque volumétrico ocupa un intervalo desconocido $[t_a,t_e]$, cuya duración etiquetada va de minutos a horas~\cite{cicpage}, aunque en nuestro conjunto de datos la fase de alta tasa dura como máximo cerca de media hora (Sección~\ref{sec:floods}). Durante ese intervalo, los registros de ataque llegan intercalados con los legítimos y $\lambda(t)$ aumenta (Fig.~\ref{fig:setting}).
+
+\emph{Tarea.} El flujo se procesa en línea: cada registro se lee una vez, en orden de llegada, y una decisión tomada en el instante $t$ solo puede usar los registros con $t_i\le t$. El detector debe producir dos salidas. La primera es una alarma en un instante $\tau\ge t_a$, lo más cercano posible a $t_a$, que señala que hay un ataque en curso. La segunda es una etiqueta $\hat{y}_i$ para cada registro, que identifica los flujos de ataque para poder filtrarlos mientras se sigue atendiendo a los usuarios legítimos.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.6mm]}]
+\fill[black!10] (2.0,0) rectangle (6.4,2.05);
+\draw[->,line width=0.6pt] (0,0) -- (8.1,0) node[below left,font=\scriptsize] {tiempo};
+\draw[->,line width=0.6pt] (0,0) -- (0,2.25) node[above,font=\scriptsize] {$\lambda(t)$};
+\draw[line width=0.9pt] plot[smooth] coordinates {(0,0.55) (0.5,0.62) (1.0,0.5) (1.5,0.6) (2.0,0.57) (2.4,1.45) (2.9,1.75) (3.6,1.7) (4.4,1.82) (5.2,1.68) (6.0,1.76) (6.4,1.6) (6.7,0.62) (7.2,0.52) (7.8,0.58)};
+\node[font=\scriptsize] at (4.2,1.98) {ataque en curso};
+\node[font=\scriptsize,align=center] at (1.0,0.95) {solo tráfico\\legítimo};
+\draw[line width=0.6pt,dashed] (2.0,0) -- (2.0,2.05); \node[below] at (2.0,0) {$t_a$};
+\draw[line width=0.6pt,dashed] (6.4,0) -- (6.4,2.05); \node[below] at (6.4,0) {$t_e$};
+\draw[line width=0.9pt] (2.9,0) -- (2.9,0.25); \node[below] at (2.9,0) {$\tau$};
+\draw[decorate,decoration={brace,amplitude=3pt},line width=0.6pt] (2.0,0.3) -- (2.9,0.3) node[midway,above=3pt] {$D$};
+\end{tikzpicture}
+\caption{Ilustración del contexto. El ataque ocupa un intervalo desconocido $[t_a,t_e]$ durante el cual aumenta la tasa de llegada $\lambda(t)$; la alarma en $\tau$ debe producirse lo antes posible, con retardo de detección $D=\tau-t_a$.}
+\label{fig:setting}
+\end{figure}
+
+\subsection{Formulación}
+Sea $R$ el recall y $\mathit{FPR}$ la tasa de falsos positivos de las etiquetas $\hat{y}_i$ respecto de $y_i$, $D=\tau-t_a$ el retardo de detección, $\mu$ la tasa de procesamiento sostenida y $M$ la memoria utilizada. Sea $C$ el costo de procesamiento, el tiempo de CPU que el detector gasta por registro. Para un detector de dos etapas, en el que un filtro de costo por registro $c_f$ envía una fracción $f$ de los registros a un clasificador de costo por registro $c_c$,
+\begin{equation}
+C = c_f + f\,c_c .
+\label{eq:cost}
+\end{equation}
+En un hardware fijo que puede gastar $P$ segundos de CPU por segundo, el rendimiento alcanzable es a lo sumo $P/C$. El problema es
+\begin{equation}
+\begin{aligned}
+&\min_{\text{design},\,\theta}\ \big(D,\ \mathit{FPR},\ 1-R,\ C\big)\\
+&\ \text{s.t.}\ \ \mu \ge \lambda(t)\ \forall t,\quad \mu \le P/C,\quad M \le M_{\max},
+\end{aligned}
+\label{eq:problem}
+\end{equation}
+donde $\theta$ denota los parámetros que fijan cuánto tráfico deja pasar el filtro. Si $\mu$ cae por debajo de $\lambda(t)$, se acumula un retraso y cada decisión llega tarde, de modo que el costo es lo que vincula la calidad de detección con la restricción de rendimiento. La $\mathit{FPR}$ debe ser muy baja porque el tráfico legítimo es la mayor parte de lo que transporta una red, de modo que incluso una tasa pequeña implica muchas falsas alarmas~\cite{sommer}. La memoria debe estar acotada porque el flujo nunca termina. Los objetivos entran en conflicto: más evidencia por decisión reduce los errores pero retrasa la alarma, y enviar más tráfico al clasificador aumenta el recall pero también $C$. No existe un único mejor detector, solo compromisos, y caracterizarlos es el núcleo del problema.
+
+\subsection{Dificultades}
+\emph{Carga máxima en el peor momento.} Un ataque de inundación es en sí mismo un aumento brusco de $\lambda(t)$, de modo que la mayor carga llega exactamente cuando el sistema debe reaccionar más rápido y dispone de menos evidencia.
+
+\emph{Normalidad cambiante.} El tráfico normal cambia con los usuarios, la hora y la demanda~\cite{sommer}, y los aumentos legítimos pueden parecerse a ataques~\cite{behal}, por lo que ninguna descripción fija de lo normal se sostiene.
+
+\emph{Normalidad contaminada.} Con las etiquetas ocultas, lo normal solo puede aprenderse del tráfico observado, que en redes reales puede contener ataques que hacen que el modelo aprendido no detecte ataques posteriores~\cite{cretu}. Cuanto más largo el ataque, mayor su proporción del tráfico a partir del cual se aprende lo normal.
+
+\subsection{Alcance y preguntas de investigación}
+Consideramos ataques DDoS volumétricos vistos a través de registros de flujos, excluyendo las cargas útiles, los ataques de capa de aplicación, la mitigación y la identificación del tipo de ataque (las etiquetas son binarias). Las etiquetas se usan solo fuera de línea, y el tráfico grabado reproducido cronológicamente sustituye a un flujo en vivo. En términos de~\eqref{eq:problem}, preguntamos:
+\begin{itemize}
+\item[RQ1] ¿Cuál es el compromiso entre la calidad de detección (recall, tasa de falsos positivos, retardo) y el costo de procesamiento $C$, y hasta dónde puede reducirse $C$ antes de que la calidad se degrade?
+\item[RQ2] ¿Cómo escalan el rendimiento, el retardo y la memoria a medida que crece $\lambda(t)$?
+\item[RQ3] ¿Qué tan confiable es una referencia de tráfico normal construida a partir de tráfico reciente cuando un ataque forma parte de él, y cómo depende esto de la duración del ataque?
+\end{itemize}

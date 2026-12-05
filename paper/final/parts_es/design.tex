@@ -1,0 +1,51 @@
+% =====================================================================
+\section{Diseño}\label{sec:design}
+El detector sigue los tres principios derivados en la Sección~\ref{sec:discussion}: un filtro ligero envía solo el tráfico sospechoso a un clasificador, el detector se ejecuta sobre Kafka y Spark, y la referencia de tráfico normal se protege de lo que el detector juzga como un ataque. La Fig.~\ref{fig:arch} muestra la arquitectura. Toda la lógica de detección se escribe una sola vez, como funciones puras, y la ejecutan tanto un simulador causal fuera de línea (usado para explorar el diseño rápidamente) como el trabajo de Spark (usado para medir rendimiento, latencia, memoria y costo); una prueba verifica, ventana por ventana, que ambos toman las mismas decisiones.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.7mm]},
+  bx/.style={draw=black!70,rounded corners=2pt,align=center,inner sep=3pt,minimum height=1.05cm},
+  lab/.style={font=\scriptsize,align=center}]
+\node[bx,fill=black!5,text width=1.55cm] (src) {Exportador de flujos\\(CICFlowMeter)\\reproducción};
+\node[bx,fill=black!12,text width=1.45cm,right=0.5cm of src] (k) {\textbf{Kafka}\\tópico \texttt{flows}\\(sin etiquetas)};
+\node[bx,fill=black!6,text width=2.2cm,right=0.55cm of k] (agg) {\textbf{Estadísticas de ventana}\\$w{=}10$~s, watermark\\log-tasa + 6 medias\\(executors)};
+\node[bx,fill=black!18,text width=2.2cm,right=0.55cm of agg] (flt) {\textbf{Filtro}\\$\max_j z_j>\theta$ frente a\\la referencia $(m,s)$\\(driver)};
+\node[bx,fill=black!70,text=white,text width=2.0cm,right=0.75cm of flt] (clf) {\textbf{Clasificador}\\LightGBM, por flujo\\solo ventanas marcadas\\(executors)};
+\node[bx,text width=1.5cm,right=0.5cm of clf] (out) {Alarma $\tau$\\etiquetas $\hat y_i$};
+\node[bx,fill=black!8,text width=4.4cm,below=0.55cm of flt,xshift=0.9cm] (ref) {\textbf{Referencia de normalidad}: media/varianza EWMA por época de 60~s, recortada con Huber; una ventana entra solo si no levantó una alarma confirmada y el detector no está en la retención que sigue a una alarma};
+\draw[->,line width=0.9pt] (src) -- (k);
+\draw[->,line width=0.9pt] (k) -- (agg);
+\draw[->,line width=0.9pt] (agg) -- (flt);
+\draw[->,line width=0.9pt] (flt) -- node[above,lab] {marcada} (clf);
+\draw[->,line width=0.9pt] (clf) -- (out);
+\draw[->,line width=0.6pt,black!60] (flt.north) -- ++(0,0.35) -| node[pos=0.25,above,lab] {no marcada: etiquetada benigna, sin clasificación} (out.north);
+\draw[->,line width=0.6pt,black!60] (clf.south) |- node[pos=0.25,right,lab] {alarma / retención} (ref.east);
+\draw[->,line width=0.6pt,black!60] (agg.south) |- node[pos=0.7,below,lab] {vector de ventana} (ref.west);
+\draw[->,line width=0.6pt,black!60] (ref.north -| flt.south) -- (flt.south);
+\end{tikzpicture}
+\caption{Arquitectura del detector de dos etapas sobre Kafka y Spark Structured Streaming. Las estadísticas de ventana y la clasificación se ejecutan en los executors; el filtro y la referencia, que son pequeños y secuenciales, se ejecutan en el driver. Las etiquetas nunca entran en la ruta en línea.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Ventanas y estadísticas}
+Los registros se agrupan en ventanas sin solapamiento (\emph{tumbling}) de $w=10$~s de tiempo de disponibilidad. Una ventana se cierra cuando el watermark (el mayor $t_i$ visto menos un retraso permitido de 2~s) supera su final; los registros que llegan más tarde se descartan y se cuentan. Para cada ventana el detector calcula un vector de siete estadísticas que no usan ningún identificador: el logaritmo de la tasa de registros, $\log(1+n/w)$, y las medias por ventana de $\log(1+\cdot)$ de los paquetes hacia adelante, los paquetes hacia atrás, los bytes hacia adelante, la duración del flujo y el tamaño promedio de paquete, más la proporción de flujos con una bandera SYN. Estas son sumas sobre registros, por lo que se calculan en paralelo en los executors y se fusionan.
+
+\subsection{Filtro}
+La referencia de normalidad guarda una media ponderada exponencialmente $m_j$ y una varianza $s_j^2$ de cada estadística. El filtro puntúa una ventana mediante $\max\big(z_{\text{rate}},\ \max_j |z_j|\big)$ con $z_j=(x_j-m_j)/\max(s_j,0.1)$, unilateral para la tasa, y la marca si la puntuación supera $\theta=1.5$. Las ventanas marcadas van al clasificador; los registros de las demás ventanas se etiquetan como benignos sin más trabajo. Durante las primeras cinco épocas, antes de que exista la referencia, toda ventana se marca (fail-open).
+
+\subsection{Clasificador y alarma}
+El clasificador es un modelo LightGBM (200 árboles, 63 hojas) sobre las 65 características de flujo no constantes, entrenado con el día de entrenamiento con todos los registros benignos y hasta 200,000 registros por etiqueta de ataque, con ambas clases ponderadas por igual. Una ventana marcada levanta una alarma si el clasificador etiqueta como ataque al menos tres de sus registros. El clasificador se ejecuta en los executors, una vez por época para todas las ventanas marcadas de esa época.
+
+\subsection{Referencia de normalidad y su protección}
+La referencia se actualiza una vez por época de 60~s: $m\leftarrow (1-\alpha)m+\alpha\bar x$ con $\alpha=0.1$, y $s^2$ de igual modo, a partir de las ventanas admitidas durante la época, cuyos valores se recortan primero a $m\pm 3s$. La regla de admisión es lo que estudia la RQ3. Siguiendo a Cretu et al.~\cite{cretu}, los datos juzgados como ataque no deben moldear el modelo de lo normal, pero el juicio que usamos es el resultado de ambas etapas y no la marca del filtro: una ventana se excluye si levantó una alarma confirmada, y tras una alarma la referencia permanece cerrada (\emph{retención}) hasta que 12 ventanas consecutivas (2~minutos) están calmadas, es decir, no marcadas y con una puntuación de a lo sumo~2.
+
+\subsection{Por qué este diseño}\label{sec:why}
+Cada elección se hizo sobre el día de entrenamiento, en sus últimas 4.7~horas (desde las 12:36:57, tras una partición temporal que deja los ataques SYN, TFTP y UDP-lag sin ser vistos por el clasificador), antes de usar el día de prueba. Comparamos, con cuatro proporciones benigno-ataque, filtros basados solo en la tasa, en las siete estadísticas, en un CUSUM de la puntuación y en un umbral estático de tasa, cada uno con varias políticas de referencia y largos de ventana de 2, 5 y 10~s. Para cada candidato elegimos el único umbral que minimiza la fracción media de tráfico enviada al clasificador sujeto a tres restricciones en cada proporción: el mismo recall por episodio que clasificar todo el tráfico, a lo sumo 3\% de pérdida relativa de recall por flujo, y una FPR a lo sumo 0.1 puntos porcentuales por encima de clasificar todo el tráfico. Tras la revisión metodológica repetimos esta selección con las métricas de episodio corregidas, 20 semillas por proporción y la restricción de FPR añadida; eligió la misma configuración, con el umbral estático (4 registros/s) en segundo lugar. La política de la referencia se eligió primero, a partir de los experimentos de la RQ3 (Sección~\ref{sec:rq3}), porque las políticas que mejor se desempeñan bajo este criterio lo hacían congelándose:
+\begin{itemize}
+\item Excluir toda ventana marcada congela la referencia incluso sin ataque: la varianza estimada solo a partir de ventanas no marcadas está sesgada a la baja, lo que marca más ventanas, lo que excluye más de ellas. Con tráfico libre de ataques esto envió 86--88\% de las ventanas al clasificador, y tras un aumento legítimo del nivel de tráfico la referencia nunca se recuperó.
+\item Admitir todo permite que un ataque se vuelva normal en pocos minutos.
+\item Excluir solo las ventanas con una alarma confirmada no congela, pero con baja intensidad las ventanas de ataque que quedan bajo el umbral entran en la referencia y la arrastran; la retención tras cada alarma lo evita.
+\item Un CUSUM con protección y una banda de guarda se congeló (envió todo el tráfico para cualquier umbral).
+\end{itemize}
+Las entropías de direcciones y puertos, usadas por Idhammad et al.~\cite{idhammad} y Pandey y Mishra~\cite{pandey}, mejoraron el recall del filtro con una fracción enviada dada en validación, pero los conjuntos de direcciones de atacante y víctima en este banco de pruebas son pequeños y fijos, por lo que no pudimos descartar que la mejora provenga del banco de pruebas y no de los ataques, y las dejamos fuera. La configuración elegida es la descrita arriba; el script de selección y su tabla de salida están versionados con los resultados.

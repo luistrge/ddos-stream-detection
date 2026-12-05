@@ -1,0 +1,153 @@
+% =====================================================================
+\section{Evaluación}\label{sec:eval}
+
+\subsection{Configuración}\label{sec:setup}
+\emph{Protocolo.} Todo el entrenamiento y todas las decisiones de diseño usan el día de entrenamiento, dividido en el tiempo a las 12:36:57: los modelos se ajustan con la parte anterior y cada parámetro del detector se elige con la parte posterior (Sección~\ref{sec:why}). Los clasificadores finales se reajustan luego con todo el día de entrenamiento con los mismos hiperparámetros, y el detector congelado se ejecuta sobre el día de prueba. Cada ejecución se describe mediante un archivo de configuración con semillas fijas y se almacena con su versión de código, la descripción del hardware y las métricas; las ejecuciones que leen el día de prueba solo se permiten con una configuración congelada y quedan registradas. Una revisión independiente de la metodología, realizada tras una primera ronda de resultados, nos llevó a endurecer las métricas de detección, añadir líneas base justas y repetir cada experimento aleatorizado con varias semillas; todos los números siguientes provienen de esa segunda ronda, y la selección de diseño se volvió a ejecutar bajo ella y eligió la misma configuración.
+
+\emph{Escenarios de reproducción.} La proporción real del conjunto de datos es de cerca de 880 registros de ataque por cada registro benigno en el día de entrenamiento y 377 en el día de prueba. Para ver cómo dependen los resultados de la proporción benigna, también reproducimos cada día con proporciones benigno-ataque de 1:10, 1:1 y 10:1, adelgazando al azar los registros de ataque (lo que conserva la forma de cada inundación) y, para 10:1, reutilizando cada registro benigno diez veces con un desplazamiento temporal aleatorio de hasta $\pm60$~s. Cada uno de estos escenarios se genera con 20 semillas, y reportamos la media (y, para $f$, la desviación estándar). El adelgazamiento cambia la intensidad del ataque junto con la proporción benigna, y la reutilización es sintética (Sección~\ref{sec:threats}).
+
+\emph{Métricas.} El recall $R$ y la $\mathit{FPR}$ se calculan por flujo. El inicio de un episodio es el primer segundo en que su tasa de ataque alcanza 1,000 registros por minuto, y $t_a$ es el primer registro de ataque en ese instante o después. Un episodio se cuenta como detectado solo mediante una alarma \emph{verdadera}, es decir, una alarma entre $t_a$ y 20~s después del último registro del episodio levantada por una ventana en la que los registros de ataque fueron etiquetados como ataque; $D$ es el tiempo desde $t_a$ hasta el final de esa ventana, y $R_{ep}$ la fracción de episodios detectados (los episodios con menos de 50 registros en un flujo adelgazado no se cuentan). Como un detector que alarma con frecuencia puede acertar un episodio por azar, reportamos la tasa de alarmas en ventanas sin ningún registro de ataque (FA/h, por hora de tales ventanas) y la probabilidad $P_{ch}$ de que alarmas a esa tasa caigan dentro de un episodio por azar; $R_{ep}$ es evidencia de detección solo cuando $P_{ch}$ es pequeña. $C$ sigue~\eqref{eq:cost}, con $c_f$ y $c_c$ medidos como tiempo de CPU de un solo hilo por millón de registros en el simulador ($c_f=0.12$; $c_c=3.14$ para el clasificador de validación y $3.34$ para el final).
+
+\emph{Hardware y software.} Un MacBook Air (Apple M5, 10 núcleos, 24~GB de memoria, sin ventilador), macOS, Docker Desktop limitado a 10 CPU y cerca de 12~GB; Python 3.10, polars, LightGBM 4.5.0; Apache Kafka 3.9.1 en modo KRaft y Apache Spark 3.5.3 (standalone, dos núcleos por worker), ambos de las imágenes oficiales.
+
+\emph{Líneas base.} Además de los dos extremos (clasificar todo, y el filtro solo), comparamos con un umbral estático de tasa (4 registros/s, elegido con el mismo criterio que nuestro umbral), el traspaso invertido de Pandey y Mishra~\cite{pandey} con una referencia que no se congela (todas las ventanas admitidas; umbral elegido con el criterio), y una versión causal de su regla de cuartiles: una ventana es extrema, y se etiqueta como ataque sin clasificación, si su tasa logarítmica (o la entropía de direcciones de destino) queda fuera del rango intercuartílico de la hora anterior; solo se clasifican las ventanas restantes.
+
+\subsection{Líneas base de clasificadores}
+La Tabla~\ref{tab:clf} compara seis clasificadores. En la parte de validación del día de entrenamiento todos alcanzan un recall por flujo de 0.917--0.927 con una FPR entre 0.02\% y 0.11\%, y su costo de inferencia abarca un factor de~30. El recall no es mayor porque los ataques no vistos en el entrenamiento no se detectan (Tabla~\ref{tab:unseen}): el mejor modelo etiqueta como ataque solo 9.5\% de los registros SYN y 20.8\% de los registros UDP-lag, y 96\% de su ganancia de particiones está en una sola característica, la longitud mínima de paquete. En el día de prueba, donde todo tipo de ataque excepto PortMap se vio en el entrenamiento, el recall es de 1.000 pero la FPR sube a 2.96\%, cerca de 130 veces su valor de validación: el tráfico benigno de un día no es un modelo confiable del del otro. El recall en el día de prueba es en parte memorización: 70\% de sus registros de ataque tienen un vector de características que también ocurre en el día de entrenamiento, incluido el 99.5\% de los registros PortMap. En los vectores de ataque nunca vistos en el entrenamiento el recall sigue siendo 0.9998, pero en los 914 registros PortMap novedosos es 0.943. Eliminar las características de la pila TCP (tamaños de ventana iniciales, longitudes de cabecera) reduce a la mitad la FPR del día de prueba (1.59\%), lo que sugiere que parte de la separación aprendida en el día de entrenamiento es específica de sus hosts.
+
+\begin{table}[t]
+\caption{Clasificadores: costo y calidad por flujo}
+\label{tab:clf}
+\centering
+\setlength{\tabcolsep}{2.6pt}
+\input{tables/tab_classifiers.tex}
+\par\vspace{2pt}{\scriptsize\raggedright CPU s/$10^6$: tiempo de inferencia de un solo hilo por millón de registros. Val: día de entrenamiento después de las 12:36:57, modelos ajustados antes de esa hora. Test: día de prueba, modelos reajustados con todo el día de entrenamiento.\par}
+\end{table}
+
+\begin{table}[t]
+\caption{Recall de validación sobre tipos de ataque no vistos en el entrenamiento}
+\label{tab:unseen}
+\centering
+\input{tables/tab_unseen.tex}
+\end{table}
+
+\subsection{RQ1: calidad frente a costo}\label{sec:rq1}
+La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f$ de registros enviados al clasificador, en la parte de validación del día de entrenamiento (arriba) y en el día de prueba (abajo); las Tablas~\ref{tab:rq1val} y~\ref{tab:rq1test} dan los puntos de operación.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rq1_curves.pdf}
+\caption{RQ1: recall por flujo frente a la fracción de registros enviados al clasificador, por proporción de reproducción, en validación (arriba) y en el día de prueba (abajo); media sobre 20 semillas con $\pm1$ desviación estándar. Detector de dos etapas (barrido de umbral; $\theta=1.5$ congelado marcado), umbral estático de tasa, traspaso invertido, regla causal de cuartiles, filtro solo y clasificar todo.}
+\label{fig:rq1}
+\end{figure*}
+
+\begin{table*}[t]
+\caption{RQ1 en validación (día de entrenamiento tras la partición; 20 semillas)}
+\label{tab:rq1val}
+\centering
+\input{tables/tab_rq1_val.tex}
+\par\vspace{2pt}{\scriptsize\raggedright $f$: fracción de registros enviados al clasificador ($\pm$ d.e. entre semillas); $C$: segundos de CPU por millón de registros, ec.~\eqref{eq:cost}; $R_{ep}$: fracción de episodios de inundación detectados por una alarma verdadera; $\tilde D$: retardo mediano; FA/h: alarmas por hora de ventanas libres de ataque; $P_{ch}$: probabilidad de acertar un episodio por azar con esa tasa de alarmas.\par}
+\end{table*}
+
+\begin{table*}[t]
+\caption{RQ1 en el día de prueba (configuraciones congeladas; 20 semillas)}
+\label{tab:rq1test}
+\centering
+\input{tables/tab_rq1_test.tex}
+\par\vspace{2pt}{\scriptsize\raggedright Columnas como en la Tabla~\ref{tab:rq1val}.\par}
+\end{table*}
+
+\emph{Con la proporción real, analizar menos no ahorra nada.} Casi todo registro pertenece a una inundación, de modo que todo detector de dos etapas que sigue detectando envía casi todos los registros al clasificador (99.9\% o más en ambos días); los diseños que etiquetan ventanas completas sin un clasificador son más baratos (el traspaso invertido envía 96\%, la regla de cuartiles 12\%, el filtro solo ninguno), y etiquetan como ataque 3.2\%, 73\% y 95\% de los registros benignos del día de prueba, frente a 2.9\% de nuestro detector.
+
+\emph{Cuando el clasificador se transfiere, filtrar reduce a la mitad el trabajo con una pérdida pequeña.} En validación, donde la FPR del clasificador es 0.02\%, el detector de dos etapas con 10:1 envía 64\% de los registros ($\pm4\%$ entre semillas), reduciendo $C$ de 3.26 a 2.14 CPU-s por millón de registros (34\%), con un recall por flujo de 0.913 en lugar de 0.926, todos los episodios detectados por una alarma verdadera, 0.2 falsas alarmas por hora de tráfico libre de ataque, y un retardo mediano de 19~s en lugar de 10~s. El umbral estático, calibrado con el mismo criterio, envía 99\% con 10:1: una tasa fija no puede distinguir un ataque de un día benigno más ocupado, mientras que la referencia adaptativa sí. Con 1:1 ambos ahorran de forma similar (85\% y 83\% enviados), y el umbral estático pierde más recall (0.908) y duplica el retardo (21~s).
+
+\emph{En el día de prueba, los falsos positivos del clasificador eliminan el ahorro.} Con la configuración congelada el detector de dos etapas envía 91\% de los registros con 1:1 pero 98\% con 10:1, sin mejorar al umbral estático (Tabla~\ref{tab:rq1test}). La causa es la FPR entre días del clasificador de cerca de 3\%: una ventana de registros benignos con el volumen 10:1 contiene suficientes registros etiquetados como ataque para satisfacer la regla de alarma (al menos tres), de modo que se disparan alarmas en ventanas libres de ataque a 134 por hora, cada alarma reabre la retención que protege la referencia, y la referencia congelada hace que el filtro marque casi todo. Las mismas falsas alarmas hacen que el recall por episodio no sea informativo: todo detector, incluido clasificar todo, detecta los cinco episodios, pero con esa tasa de alarmas un episodio sería acertado por azar con una probabilidad cercana a~1.
+
+\emph{Los diseños que etiquetan sin clasificar ahorran solo al producir falsos positivos.} La regla causal de cuartiles marca cerca de la mitad de las ventanas por construcción, por lo que su costo es bajo (0.53--1.52 CPU-s por millón de registros en el día de prueba) pero entre 52\% y 73\% de los registros benignos se etiquetan como ataque, en ambos días. El traspaso invertido cumple las restricciones de calidad solo con un umbral en el que clasifica casi todo ($\theta=8$, $f\ge0.96$). Con nuestros datos esto confirma la Brecha~1: el ahorro del traspaso invertido depende de cuánto del tráfico es ataque.
+
+\emph{Diagnóstico (a posteriori).} Tras ver el día de prueba, nos preguntamos si una regla de alarma relativa al volumen eliminaría el problema: una ventana alarma solo si al menos una fracción $q$ de sus registros se etiqueta como ataque. Este análisis es independiente de la evaluación congelada. Con $q=0.2$ (Tabla~\ref{tab:posthoc}, Fig.~\ref{fig:posthoc}), con 10:1 en el día de prueba el detector de dos etapas envía 62\% de los registros con $\theta=1.5$ y 34\% con $\theta=2$, detecta todo episodio con menos de una falsa alarma por hora ($P_{ch}=0.10$--$0.13$), mientras que el umbral estático sigue enviando 99\%. La regla tiene un costo que muestran los datos de validación: las inundaciones de tipos de ataque no vistos en el entrenamiento, que el clasificador etiqueta como ataque con demasiada poca frecuencia para alcanzar el 20\% de una ventana, dejan de detectarse ($R_{ep}=0.67$ en validación con 10:1). Cómo fijar la regla de alarma sin conocer la FPR del despliegue queda abierto.
+
+\begin{table*}[t]
+\caption{Análisis a posteriori: regla de alarma relativa al volumen (no forma parte de la evaluación congelada)}
+\label{tab:posthoc}
+\centering
+\input{tables/tab_posthoc.tex}
+\par\vspace{2pt}{\scriptsize\raggedright $q$: proporción mínima de los registros de una ventana etiquetados como ataque para una alarma (regla congelada: ninguna, solo al menos tres registros). Medias sobre 20 semillas.\par}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_posthoc.pdf}
+\caption{A posteriori, día de prueba con 10:1: fracción enviada frente a alarmas por hora de tráfico libre de ataque para el detector de dos etapas bajo la regla de alarma congelada y bajo reglas relativas al volumen ($q=0.1, 0.2$).}
+\label{fig:posthoc}
+\end{figure}
+
+\emph{Otras palancas.} El clasificador es la mayor palanca de costo (Fig.~\ref{fig:rq1cost}): reemplazar el modelo de 200 árboles por uno de 50 árboles sobre sus ocho características más informativas reduce $C$ al clasificar todo de 3.46 a 0.61 CPU-s por millón de registros (82\%) en el día de prueba, con un recall de 0.9997 y una FPR de 3.50\% en lugar de 3.01\%; el filtro añade entonces poco, porque $c_f$ ya no es pequeño respecto de $c_c$. El largo de la ventana intercambia evidencia por retardo (Fig.~\ref{fig:rq1window}, validación con 10:1): para mantener el recall por flujo en cerca de 0.91, el detector debió enviar 73\%, 65\% y 64\% de los registros con ventanas de 2, 5 y 10~s, con retardos medianos de 13, 16 y 19~s: las ventanas más largas necesitan menos clasificación para el mismo recall pero retrasan la alarma, y más allá de 5~s aportaron poco. Añadir entropías de direcciones y puertos al filtro alcanzó el mismo recall (0.914) enviando 57\% en lugar de 64\% de los registros; las dejamos fuera porque, con un puñado de direcciones fijas de atacante y víctima en este banco de pruebas, no podemos descartar que la mejora provenga del banco de pruebas.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq1_cost.pdf}
+\caption{RQ1: recall por flujo frente al costo $C$ en el día de prueba para el detector de dos etapas con el clasificador completo y con el más barato (8 características principales) (media sobre 20 semillas).}
+\label{fig:rq1cost}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq1_window.pdf}
+\caption{Validación (día de entrenamiento, 10:1, 20 semillas): efecto del largo de la ventana (izquierda) y de añadir entropías de direcciones/puertos al filtro (derecha).}
+\label{fig:rq1window}
+\end{figure}
+
+\subsection{RQ2: escalamiento con la tasa de entrada}\label{sec:rq2}
+RQ2-SECTION-PLACEHOLDER
+
+\subsection{RQ3: confiabilidad de la referencia de normalidad}\label{sec:rq3}
+\emph{Experimento.} La inundación real más larga dura 28~minutos (TFTP) y la inundación SYN del día de prueba 9~minutos, por lo que la duración del ataque debe variarse sintéticamente. En el día de prueba tomamos los registros benignos de todo el día como fondo (repetidos una vez para cubrir el experimento) e insertamos la inundación SYN 45~minutos después del inicio, repetida consecutivamente hasta que dura de 5 a 240~minutos. Como las estadísticas de ventana son sumas, repetir la inundación a nivel de ventana es exacto. Lo hacemos con intensidad completa (cerca de 8,200 registros/s) y adelgazada a cerca de 12 y 2.5 registros/s, es decir, cerca de 7 y 1.4 veces la tasa benigna media del día de 1.76 registros/s, y con tres perfiles temporales: un inicio abrupto (escalón), una rampa lineal desde cero a lo largo de toda la duración y pulsos de 5~minutos encendido y 5~apagado; las rampas y los pulsos se obtienen mediante adelgazamiento por valor esperado de los agregados de ventana, lo que preserva las medias de cada ventana. Sesenta minutos después del ataque insertamos la inundación UDP como sonda para saber si la referencia resultó dañada. Por separado, sin ataque, aumentamos al doble y al triple la tasa benigna como un cambio legítimo del nivel de tráfico. Cada condición se repite con 5 semillas; el clasificador y el detector son los congelados (el clasificador final se entrenó con la breve inundación SYN del día de entrenamiento).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rq3_duration.pdf}
+\caption{RQ3 en el día de prueba: recall por flujo durante el ataque frente a la duración del ataque, para tres perfiles temporales (filas) y tres intensidades (columnas), y seis formas de mantener la referencia de normalidad (media $\pm$ d.e. sobre 5 semillas).}
+\label{fig:rq3}
+\end{figure*}
+
+\begin{table*}[t]
+\caption{RQ3 en el día de prueba: recall durante un ataque de 240 minutos y costo de congelarse}
+\label{tab:rq3}
+\centering
+\input{tables/tab_rq3_test.tex}
+\par\vspace{2pt}{\scriptsize\raggedright Recall por flujo durante un ataque de 240 minutos (media sobre 5 semillas) por perfil e intensidad (registros/s). $f$ benign: fracción de ventanas enviadas al clasificador con tráfico libre de ataque. Rec.: minutos medianos hasta que esa fracción vuelve a su nivel previo tras un aumento legítimo al doble o al triple de la tasa benigna (media móvil de 2 minutos).\par}
+\end{table*}
+
+\emph{Una referencia adaptativa absorbe el ataque.} Cuando se admiten todas las ventanas, la referencia sigue al ataque: con intensidad completa el recall por flujo es 1.00 para un ataque en escalón de 5 minutos pero 0.20 para 240 minutos, y tras 240 minutos está entre 0.06 y 0.27 para todo perfil e intensidad (Tabla~\ref{tab:rq3}); la sonda una hora después se detecta solo con un recall de 0.43--0.66. La Fig.~\ref{fig:rq3time} muestra el mecanismo: el recall se desploma en los primeros minutos, cuando las ventanas del ataque han desplazado la media e inflado la varianza de la referencia.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq3_time.pdf}
+\caption{RQ3: recall por flujo frente al tiempo desde el inicio de un ataque en escalón de 240 minutos con intensidad completa (día de prueba).}
+\label{fig:rq3time}
+\end{figure}
+
+\emph{Proteger la referencia con la marca del filtro la congela.} Excluir toda ventana marcada mantiene el recall alto en todas las condiciones, pero con tráfico libre de ataque envía 84\% de las ventanas al clasificador (Fig.~\ref{fig:rq3cost}), frente a 40\% de la referencia adaptativa, y tras un aumento legítimo del triple necesita 377 minutos para volver a su nivel anterior (83 tras un aumento del doble). Este es el riesgo anticipado en la Sección~\ref{sec:discussion}, y aparece incluso sin ningún ataque.
+
+\emph{La protección mediante la decisión de dos etapas, con una retención, es el mejor compromiso que encontramos, con dos límites.} Excluir solo las ventanas con una alarma confirmada, y mantener la referencia cerrada durante dos minutos calmados tras cada alarma, mantiene el recall en 0.98--1.00 con intensidad completa y con 12 registros/s para todo perfil y duración, y en 0.78--0.87 para escalones y pulsos con 2.5 registros/s, sin decaer con la duración; se adapta a un aumento legítimo del doble en 5 minutos y a uno del triple en 22.5 minutos. Su primer límite es una rampa lenta de baja intensidad, que entra en la referencia antes de la primera alarma (recall de 0.52 con 2.5 registros/s durante 240 minutos). El segundo es la dependencia del clasificador: las falsas alarmas reabren la retención, que es lo que la hizo congelarse con el volumen 10:1 en la RQ1. La sanitización al estilo de Cretu, que admite los registros que el clasificador etiqueta como benignos, se adapta en 2 minutos pero falla con 2.5 registros/s (recall de 0.09--0.38); no aislamos la razón. Forzar la readmisión tras 30 minutos congelados deja entrar los ataques largos (recall de 0.27--0.50 con 2.5 registros/s tras 240 minutos). El umbral estático no necesita referencia y mantiene el recall con alta intensidad, pero con 2.5 registros/s detecta menos que nuestro detector (0.25--0.47), y tras un aumento del triple envía 77\% de las ventanas libres de ataque al clasificador durante 26 minutos.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq3_cost.pdf}
+\caption{RQ3: fracción de ventanas enviadas al clasificador con tráfico libre de ataque antes y una hora después de un aumento legítimo del triple de la tasa benigna (día de prueba), con los minutos medianos necesarios para volver al nivel anterior.}
+\label{fig:rq3cost}
+\end{figure}
+
+\subsection{Amenazas a la validez}\label{sec:threats}
+\emph{Fuga de información y artefactos del banco de pruebas.} Los identificadores se excluyen mediante una lista de permitidos y una prueba, y dos auditorías independientes del código no encontraron ningún identificador ni etiqueta en la ruta en línea; la primera encontró un límite de partición 0.37~s demasiado tarde, que corregimos y volvimos a ejecutar. Aun así, 45\% de los registros de ataque de validación y 70\% de los del día de prueba comparten un vector de características exacto con un registro de entrenamiento, el clasificador depende de una característica, y las características de la pila TCP se comportan como huellas de host. El tráfico benigno proviene de 25 usuarios guionizados, por lo que cualquier característica puede separar este tráfico benigno de estos ataques mejor de lo que lo haría en una red real.
+
+\emph{Evaluación fuera de tiempo y análisis a posteriori.} Todas las decisiones se tomaron en el día de entrenamiento y se congelaron antes de que el detector tocara el día de prueba; el perfil de etiquetas del día de prueba se inspeccionó durante la preparación de los datos, antes de fijar el umbral de episodio. Los cambios de métricas y las líneas base añadidas tras la revisión metodológica se definieron sin ajustar sobre el día de prueba, y la selección re-ejecutada eligió de nuevo el diseño congelado; la regla de alarma relativa al volumen se estudió solo tras ver el día de prueba y se reporta por separado. Un solo día de prueba no puede acotar cómo se transfieren los modelos: el cambio de unas 130 veces de la FPR entre días es el mayor efecto que medimos, y determina los resultados del día de prueba.
+
+\emph{Reproducción sintética.} Los escenarios 1:10, 1:1 y 10:1 adelgazan los registros de ataque, lo que debilita las inundaciones además de cambiar la proporción benigna, y con 10:1 reutilizan los registros benignos diez veces; los ataques largos de la RQ3 repiten una inundación real, y las rampas y los pulsos son adelgazamientos por valor esperado de ella. Los conteos absolutos de falsas alarmas con 10:1 provienen de registros reutilizados.
+
+\emph{Episodios y retardo.} El retardo se mide desde el primer registro en el inicio de una fase de inundación definida por un umbral de tasa, y los registros quedan disponibles solo cuando termina su flujo, por lo que el retardo medido desde el inicio de los flujos es mayor; en el día de prueba existen solo cinco episodios.
+
+\emph{Una sola máquina.} La RQ2 se ejecuta en un portátil sin ventilador; más workers en un mismo host miden paralelismo, no un clúster en red, y las tasas absolutas son específicas del hardware. RQ2-THREAT-PLACEHOLDER
+
+\emph{Equivalencia.} El simulador y el trabajo de Spark comparten el código de detección y una prueba verifica decisiones idénticas por ventana, incluida la llegada desordenada dentro del retraso permitido; los registros posteriores al retraso permitido se descartan y se cuentan solo en Spark.
