@@ -31,6 +31,7 @@ class Reference:
     var_floor: np.ndarray | float = 0.01
     policy: str = "contaminated"
     max_freeze_epochs: int = 30
+    clip_c: float | None = None  # Huber-style: admitted values clipped to mean ± clip_c·sd before updating
     mean: np.ndarray = field(init=False)
     var: np.ndarray = field(init=False)
     n_updates: int = 0
@@ -58,7 +59,10 @@ class Reference:
             if not judged_attack:
                 self._buf.append(x_all)
         elif self.policy == "sanitized":
-            self._buf.append(x_sanitized if x_sanitized is not None else x_all)
+            if x_sanitized is not None:  # classifier-vetted flows of a window that went to the classifier
+                self._buf.append(x_sanitized)
+            elif not judged_attack:
+                self._buf.append(x_all)
 
     # ---- per epoch --------------------------------------------------------------------------
     def end_epoch(self) -> bool:
@@ -75,6 +79,10 @@ class Reference:
         if not rows:
             return False
         X = np.vstack(rows)
+        if self.clip_c is not None and self.n_updates > 0:
+            sd = np.sqrt(np.maximum(self.var, self.var_floor))
+            ok = ~np.isnan(self.mean)
+            X[:, ok] = np.clip(X[:, ok], self.mean[ok] - self.clip_c * sd[ok], self.mean[ok] + self.clip_c * sd[ok])
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             mb = np.nanmean(X, axis=0)

@@ -59,6 +59,8 @@ def evaluate(W: pl.DataFrame, ep: pl.DataFrame, w: float, t0: float, t1: float, 
         "f_sent": sent / n if n else float("nan"),
         "n_windows": We.height, "n_flagged": int(We["flag"].sum()), "n_alarms": int(We["alarm"].sum()),
     }
+    af = We.filter(pl.col("A") == 0)
+    out["f_windows_attack_free"] = float(af["sent"].mean()) if af.height else float("nan")  # cost with no attack
     out["precision_flow"] = (float(We["la_A"].sum() / (We["la_A"].sum() + We["la_B"].sum()))
                              if (We["la_A"].sum() + We["la_B"].sum()) else float("nan"))
     out["C"] = c_filter + out["f_sent"] * c_clf if n else float("nan")

@@ -1,10 +1,10 @@
 # STATUS
 
-- **Phase:** 1 — data (closed) → 2 (offline classifier baselines, running)
-- **Works:** processed streams `data/processed/{01-12,03-11}/part-*.parquet` (sorted by availability time,
-  `rid` contiguous); `docs/DATA_REPORT.md` (counts match the paper for 01-12; Table I sizes do not;
-  03-11 de-duplicated); flood-phase episodes (D-009); leakage-audit fixes (D-011); Kafka+Spark pipeline
-  (`streaming/`, equivalence test 5/5, Docker smoke OK — to be committed in phase 2/5 branch).
-- **Commands:** `make data` (≈3 min), `uv run python -m ddos.data_report`, `make test`, `uv run pytest -m slow`,
-  `JAVA_HOME=/opt/homebrew/opt/openjdk@17 uv run pytest -m spark`, `make sim CONFIG=…`.
-- **Missing:** Phase 2 results; Phases 3–7.
+- **Phase:** 3 (design exploration) and 4 (RQ3 on validation) closed → 5 (Spark RQ2 bench) and 6 (frozen
+  test-day runs) next.
+- **Final design:** D-014 (w 10 s, z-max θ 1.5, alarm-triggered hold protection, Huber clip, lgbm_full).
+- **Key validation results:** see docs/EXPERIMENTS.md (p3_* and p4_rq3_val_* runs); selection table
+  results/tables/rq1_selection.csv (`uv run python -m ddos.analysis`).
+- **Works:** simulator + Spark engine equivalent for the final design (`pytest -m spark`: 7 passed).
+- **Running:** RQ2 bench harness being written (streaming/bench.py).
+- **Missing:** RQ2 measurements, frozen 03-11 runs, figures, paper.

@@ -1,0 +1,157 @@
+kind: sim_sweep
+seed: 0
+day: 01-12
+train_day: 01-12
+preds: p2_classifiers-20261204T235223Z/lgbm_full
+threshold: 0.5
+c_clf: 3.137
+w: 5.0
+eval_t0: 45417.0
+scenarios:
+- real
+- '1:10'
+- '1:1'
+- '10:1'
+detectors:
+- name: classify_all
+  mode: classify_all
+  policy: protected
+  thetas:
+  - 4.0
+- name: zmax_two_stage_protected
+  mode: two_stage
+  score: zmax
+  policy: protected
+  thetas:
+  - 0.5
+  - 1
+  - 1.5
+  - 2
+  - 3
+  - 4
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+  - 48
+- name: zmax_two_stage_sanitized
+  mode: two_stage
+  score: zmax
+  policy: sanitized
+  thetas:
+  - 0.5
+  - 1
+  - 1.5
+  - 2
+  - 3
+  - 4
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+  - 48
+- name: zmax_two_stage_contaminated
+  mode: two_stage
+  score: zmax
+  policy: contaminated
+  thetas:
+  - 0.5
+  - 1
+  - 1.5
+  - 2
+  - 3
+  - 4
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+  - 48
+- name: ratez_two_stage
+  mode: two_stage
+  score: rate_z
+  policy: protected
+  thetas:
+  - 0.5
+  - 1
+  - 1.5
+  - 2
+  - 3
+  - 4
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+  - 48
+- name: cusum_two_stage
+  mode: two_stage
+  score: cusum
+  policy: protected
+  cusum_k: 2.0
+  thetas:
+  - 1
+  - 2
+  - 4
+  - 8
+  - 16
+  - 32
+  - 64
+  - 128
+- name: static_two_stage
+  mode: two_stage
+  score: static
+  policy: protected
+  thetas:
+  - 2
+  - 3
+  - 5
+  - 10
+  - 20
+  - 50
+  - 100
+  - 200
+  - 500
+  - 1000
+- name: zmax_filter_only
+  mode: filter_only
+  score: zmax
+  policy: protected
+  thetas:
+  - 0.5
+  - 1
+  - 1.5
+  - 2
+  - 3
+  - 4
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+  - 48
+- name: zmax_inverted
+  mode: inverted
+  score: zmax
+  policy: protected
+  thetas:
+  - 0.5
+  - 1
+  - 1.5
+  - 2
+  - 3
+  - 4
+  - 6
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+  - 48

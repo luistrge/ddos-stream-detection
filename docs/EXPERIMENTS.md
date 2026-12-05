@@ -39,3 +39,55 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   share of traffic inside floods while R_flow stays near classify-all; FPR falls with f. Filter-only has
   the lowest C but a high FPR within flagged windows. The inverted hand-off sends ~everything at 10:1.
   Static thresholds work at the real ratio but do not transfer across scenarios.
+- **Run:** `p3_sweep_val-20261205T000315Z`. **Result:** real ratio: every detector that keeps R_episode = 1
+  has f ≥ 0.957 (H1 confirmed: no saving when ~99.9% of records are in floods). 10:1: CUSUM (k = 2, θ = 16)
+  sends f = 0.501 with R_flow 0.926 (= classify-all), θ = 32 collapses (R 0.041). Unexpected: z-score
+  references drift: with protection, sub-threshold pre-flood windows (DNS 10:54–11:03, 20–100 rec/s) are
+  admitted, inflate the log-rate sd to ≈1 and by 11:30 the "normal" rate is ≈500 rec/s (θ = 6); thresholds
+  ≥ 6 then flag nothing. Contaminated collapses already at θ ≥ 1.5 (real ratio).
+- **Decision:** add a guard band (only windows with score ≤ admit_max enter the reference) and Huber
+  clipping of admitted values; re-sweep (p3_sweep_val_robust). Hypothesis: robust protected references
+  keep flagging floods at θ ∈ [4, 16] at the real ratio; at 10:1 the f–R curve shifts left.
+- **Run:** `p3_sweep_val_robust-20261205T000635Z`. **Result:** with guard band + clipping the protected
+  z-max filter detects every validation flood at the real ratio for θ ≤ 16 (f ≥ 0.998). At 10:1 it gives a
+  smooth curve: θ 2.5 → f 0.559 / R 0.887; θ 3 → 0.464 / 0.856; θ 4 → 0.315 / 0.750; θ 5 → 0.199 / 0.594
+  (classify-all R 0.926). CUSUM + protection (+guard) freezes: f = 1.000 for every θ at 10:1. Sanitized is
+  worse than protected at the real ratio (θ ≥ 3: R_episode 0.75): flows of unseen attacks that the
+  classifier labels benign enter the reference.
+- **Decision:** ablations next (w = 2/10 s, address entropies, cheap classifier lgbm_top8). Hypotheses:
+  larger w lowers noise (shifts the curve up) at the cost of D; entropies add little beyond rate (attacker
+  and victim sets are tiny and fixed); lgbm_top8 lowers C ~6× at −0.003 R.
+- **Ablations:** `p3_ablation_w2-20261205T000858Z`, `p3_ablation_w10-20261205T000920Z`,
+  `p3_ablation_entropy-20261205T000932Z`, `p3_ablation_top8-*`. **Result (10:1):** w = 10 s improves the
+  curve (θ 3: f 0.509 / R 0.897 vs w = 5 s θ 2.5: 0.559 / 0.887) at higher D; w = 2 s is worse (θ 2.5: f 0.504 /
+  R 0.758). Entropy stats: θ 8 → f 0.290 / R 0.811 vs no entropy θ 4 → f 0.315 / R 0.750. lgbm_top8: same
+  curve, R −0.003, C_clf 0.486 vs 3.137. **Decision:** D-013 (selection script `ddos.analysis`).
+
+### p4_rq3_val — 2026-12-04
+- **Config:** experiments/configs/p4_rq3_val.yaml (selected design; TFTP flood extended to 5–240 min).
+- **Hypothesis (before running):** H3. Contaminated: recall over the attack decays within minutes at
+  high intensity (the variance inflates) and the post-attack probe is missed or delayed; the longer the
+  attack, the worse. Protected (basic): keeps detecting during the attack; robust protected same, and the
+  probe is detected. Max-freeze: recall drops after T_max = 10 min of freezing. Sanitized ≈ protected here
+  (TFTP is well classified). Legitimate ×2/×3 shift: protected references freeze (f stays ≈ 1 after the
+  shift), max-freeze recovers after ≈ T_max, contaminated recovers fastest.
+- **Run:** `p4_rq3_val-20261205T001057Z`. **Result:** on the benign-only background (before any attack) the
+  fraction of windows sent is 0.20 (contaminated), 0.55 (protected basic), 0.88 (protected robust): flag-based
+  protection **freezes without any attack** (truncation bias: excluding every window above θ shrinks the
+  variance, which flags more windows). Contaminated absorbs the full-intensity flood: R 1.00 (5 min) → 0.30
+  (15 min) → 0.03 (240 min); the probe 60 min later is caught with R 0.40. At ~6× and ~1× benign intensity
+  contaminated never detects well (R ≤ 0.07). Protected basic at ~1× intensity is contaminated by a 240-min
+  attack (R 0.50, probe R 0.03). Sanitized fails at low intensity (R 0.02–0.27): misclassified flows
+  admitted. Legitimate ×3 shift: protected robust never recovers (f = 1.0 after the shift).
+- **Decision:** the selected design (D-013) is invalid: it hides a freeze. New candidate: protection judged
+  by the two-stage outcome (window excluded only if it raised an alarm), no guard band, Huber clipping.
+  Re-run the Phase 3 sweep (`p3_sweep_val_v3`) and RQ3. Hypothesis: alarm-based protection keeps the
+  benign-only flag rate near the contaminated one (~0.2 at θ 2.5) while excluding flood windows.
+- **Runs:** `p4_rq3_val_v2-*` (alarm-based), `p4_rq3_val_v3-20261205T001524Z` (hold), sweeps
+  `p3_sweep_val_hold_w5/_w10-*`, `p4_rq3_val_final-20261205T001701Z` (θ = 1.5). **Result:** alarm-based
+  protection does not freeze (benign-only f equals the contaminated reference's) and is robust at full
+  intensity; without hysteresis it fails at low intensity (R ≤ 0.09 at θ 2.5). With hysteresis and θ = 1.5:
+  R_attack ≥ 0.93 for every duration (5–240 min) and intensity (≈1×, ≈6×, full); contaminated decays
+  (full: 1.00 → 0.26; ≈1×: 0.84 → 0.24); flag-based: f after a legitimate ×2/×3 shift stays 0.997–1.0.
+- **Decision:** D-014 (final design). Hypothesis H3 confirmed for contamination and freezing; the
+  remedy is to judge "attack" with the full two-stage decision plus hysteresis rather than the filter flag.

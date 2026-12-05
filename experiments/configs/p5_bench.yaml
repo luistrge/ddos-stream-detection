@@ -1,0 +1,17 @@
+# RQ2 benchmark campaign (plugged in, >=3 repeats). Load scaling by replicas k is DECLARED synthetic reuse.
+name: p5_bench
+stream: {day: "01-12", t_from: 40000.0, t_to: 40600.0, scenario: real, replicas: 1, jitter: 30.0, seed: 0}
+detector: {w: 5.0, epoch: 60.0, mode: two_stage, policy: sanitized, warmup_epochs: 5, theta: 4.0}
+model: models/p2_classifiers-20261204T235223Z/lgbm_full
+lateness: 2.0
+workers: [1, 2, 4]
+rates: [5000, 10000, 20000, 40000, 80000]
+duration_s: 120
+repeats: 3
+cooldown_s: 30
+drain_s: 60
+kafka_partitions: 8
+max_offsets_per_trigger: 200000
+trigger_s: 1
+producer_procs: 4
+cgroup_sample_s: 1

@@ -1,0 +1,30 @@
+# Phase 4 (RQ3), v2 (alarm-based protection added) on 01-12 validation data: reference policies vs attack duration and vs a legitimate shift.
+# Background = validation-period benign flows (out-of-sample p), tiled twice (declared reuse).
+# Attack = TFTP flood (unseen by the split classifier), thinned by `keep`, repeated to each duration
+# (declared synthetic extension: the longest real flood lasts ~27 min). Probe = DrDoS_UDP flood, 60 min later.
+kind: rq3
+seed: 0
+day: "01-12"
+t_split: 45417.0
+preds: p2_classifiers-20261204T235223Z/lgbm_full
+threshold: 0.5
+w: 10.0
+bg_copies: 2
+attack_label: TFTP
+probe_label: DrDoS_UDP
+attack_start_min: 45
+probe_after_min: 60
+keeps: [1.0, 0.001, 0.0002]      # TFTP flood ~12k rec/s -> ~12 rec/s (~6x benign) -> ~2.5 rec/s (~1x benign)
+durations_min: [5, 15, 30, 60, 120, 240]
+bin_s: 300
+detector: {mode: two_stage, score: zmax, theta: 2.5, epoch: 60.0, alpha: 0.1}
+policies:
+  - {name: contaminated, policy: contaminated, clip_c: 3.0}
+  - {name: protected_flag, policy: protected}
+  - {name: protected_flag_robust, policy: protected, admit_max: 2.0, clip_c: 3.0}
+  - {name: protected_alarm, policy: protected, protect_on: alarm, clip_c: 3.0}
+  - {name: maxfreeze_alarm, policy: maxfreeze, protect_on: alarm, clip_c: 3.0, max_freeze_epochs: 10}
+  - {name: sanitized_alarm, policy: sanitized, protect_on: alarm, clip_c: 3.0}
+shift_factors: [2, 3]
+shift_at_min: 90
+jitter: 60.0

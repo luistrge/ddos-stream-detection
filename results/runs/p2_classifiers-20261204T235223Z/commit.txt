@@ -1,0 +1,13 @@
+d23537f51391e75217cdef594e3b8a4783fcc51b-dirty
+M Makefile
+?? docker-compose.yml
+?? results/runs/p2_classifiers-20261204T234039Z/
+?? results/runs/p2_classifiers-20261204T235223Z/
+?? results/runs/smoke/
+?? streaming/Dockerfile
+?? streaming/engine.py
+?? streaming/job.py
+?? streaming/producer.py
+?? streaming/smoke.py
+?? streaming/smoke.sh
+?? tests/test_streaming_equivalence.py

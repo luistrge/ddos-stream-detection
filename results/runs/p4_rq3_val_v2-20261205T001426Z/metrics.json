@@ -1,0 +1,17 @@
+{
+ "run_id": "p4_rq3_val_v2-20261205T001426Z",
+ "wall_s": 12.3,
+ "n_rows": 108,
+ "attack": {
+  "label": "TFTP",
+  "labels": "TFTP",
+  "lo": 49140.0,
+  "hi": 50760.0
+ },
+ "probe": {
+  "label": "DrDoS_UDP",
+  "labels": "DrDoS_UDP;UDP-lag;WebDDoS",
+  "lo": 46440.0,
+  "hi": 47160.0
+ }
+}

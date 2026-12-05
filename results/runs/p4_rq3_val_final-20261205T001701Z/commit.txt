@@ -1,0 +1,29 @@
+87589acdcfc3d318aaecaa1d9bf2b7c699fa3052-dirty
+M Makefile
+ M streaming/job.py
+ M streaming/producer.py
+?? experiments/configs/p4_rq3_val_final.yaml
+?? results/logs/
+?? results/runs/bench_p5_bench_smoke_w1_l2000_r1-20261205T001331Z/
+?? results/runs/bench_p5_bench_smoke_w1_l2000_r1-20261205T001646Z/
+?? results/runs/bench_p5_bench_smoke_w1_l4000_r1-20261205T001420Z/
+?? results/runs/p2_classifiers-20261204T234039Z/
+?? results/runs/p2_classifiers-20261204T235223Z/
+?? results/runs/p3_ablation_entropy-20261205T000932Z/
+?? results/runs/p3_ablation_top8-20261205T000955Z/
+?? results/runs/p3_ablation_w10-20261205T000920Z/
+?? results/runs/p3_ablation_w2-20261205T000858Z/
+?? results/runs/p3_sweep_val-20261205T000315Z/
+?? results/runs/p3_sweep_val_hold_w10-20261205T001627Z/
+?? results/runs/p3_sweep_val_hold_w5-20261205T001605Z/
+?? results/runs/p3_sweep_val_robust-20261205T000635Z/
+?? results/runs/p3_sweep_val_v3-20261205T001326Z/
+?? results/runs/p4_rq3_val-20261205T001057Z/
+?? results/runs/p4_rq3_val_final-20261205T001701Z/
+?? results/runs/p4_rq3_val_v2-20261205T001426Z/
+?? results/runs/p4_rq3_val_v3-20261205T001524Z/
+?? results/tables/bench_p5_bench_smoke.csv
+?? results/tables/bench_p5_bench_smoke_mu.csv
+?? results/tables/rq1_selection.csv
+?? streaming/bench.py
+?? tests/test_bench.py

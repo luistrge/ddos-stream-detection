@@ -1,0 +1,34 @@
+# Phase 3, iteration 3: protection judged by the two-stage outcome (alarm) instead of the filter flag
+# (iteration 2 froze on benign-only traffic through truncation bias; see EXPERIMENTS p4_rq3_val).
+kind: sim_sweep
+seed: 0
+day: "01-12"
+train_day: "01-12"
+preds: p2_classifiers-20261204T235223Z/lgbm_full
+threshold: 0.5
+c_clf: 3.137
+w: 10.0
+eval_t0: 45417.0
+scenarios: ["real", "1:10", "1:1", "10:1"]
+detectors:
+  - {name: classify_all, mode: classify_all, policy: protected, thetas: [4.0]}
+  - {name: zmax_prot_alarm_clip, mode: two_stage, score: zmax, policy: protected, protect_on: alarm, clip_c: 3.0,
+     thetas: [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, 24]}
+  - {name: zmax_prot_alarm, mode: two_stage, score: zmax, policy: protected, protect_on: alarm,
+     thetas: [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, 24]}
+  - {name: zmax_san_alarm_clip, mode: two_stage, score: zmax, policy: sanitized, protect_on: alarm, clip_c: 3.0,
+     thetas: [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, 24]}
+  - {name: zmax_cont_clip, mode: two_stage, score: zmax, policy: contaminated, clip_c: 3.0,
+     thetas: [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, 24]}
+  - {name: zmax_prot_flag_robust, mode: two_stage, score: zmax, policy: protected, admit_max: 2.0, clip_c: 3.0,
+     thetas: [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, 24]}
+  - {name: ratez_prot_alarm_clip, mode: two_stage, score: rate_z, policy: protected, protect_on: alarm, clip_c: 3.0,
+     thetas: [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, 24]}
+  - {name: cusum_prot_alarm_clip, mode: two_stage, score: cusum, policy: protected, protect_on: alarm, clip_c: 3.0, cusum_k: 2.0,
+     thetas: [4, 8, 12, 16, 20, 24, 32, 48, 64]}
+  - {name: static_two_stage, mode: two_stage, score: static, policy: protected,
+     thetas: [2, 3, 5, 10, 15, 20, 30, 50, 100]}
+  - {name: zmax_filter_only_alarm, mode: filter_only, score: zmax, policy: protected, protect_on: alarm, clip_c: 3.0,
+     thetas: [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, 24]}
+  - {name: zmax_inverted_alarm, mode: inverted, score: zmax, policy: protected, protect_on: alarm, clip_c: 3.0,
+     thetas: [1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, 24]}
