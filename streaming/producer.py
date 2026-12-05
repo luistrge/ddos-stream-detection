@@ -79,7 +79,7 @@ def _worker(args):
                 time.sleep(d)
         pr.send(topic, value=msgs[i], partition=p).add_errback(errs.append)
         sent += 1
-        if sent % 256 == 0:
+        if sent % 64 == 0:
             counter[j] = sent
     for p in my_parts:
         pr.send(topic, value=f"EOS,{max_t}".encode(), partition=p)
@@ -108,6 +108,8 @@ def produce(df: pl.DataFrame, cols: list[str], topic: str, bootstrap: str = "loc
     for q in ps:
         q.start()
     log = open(log_path, "w") if log_path else None
+    if log:
+        log.write(json.dumps({"wall": T0, "sent": 0, "rate": 0.0, "t0": True}) + "\n")
     prev, prev_t, peak = 0, time.time(), 0.0
     while any(q.is_alive() for q in ps):
         time.sleep(1.0)
@@ -127,7 +129,7 @@ def produce(df: pl.DataFrame, cols: list[str], topic: str, bootstrap: str = "loc
         log.write(json.dumps({"wall": end, "sent": total, "rate": 0.0, "done": True}) + "\n")
         log.close()
     dur = end - T0
-    return {"total_sent": total, "n_records": n, "duration_s": dur, "mean_rate": total / max(dur, 1e-9),
+    return {"t0": T0, "t_end": end, "total_sent": total, "n_records": n, "duration_s": dur, "mean_rate": total / max(dur, 1e-9),
             "peak_rate_1s": peak, "procs": procs}
 
 

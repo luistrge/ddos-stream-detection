@@ -53,3 +53,16 @@ def test_summarize_mu():
                          "sustained": slope < 0.02 * lam, "mu_processed": min(lam, 2500)})
     s = bench.summarize_mu(rows)[0]
     assert s["mu_median_of_repeats"] == 2000 and s["mu_rep_min"] == 2000
+
+
+def test_compute_ref_init_epoch_aligned():
+    from ddos.classifier import Classifier, ClfSpec
+    from ddos.features import SOURCE_COLS
+    from tests.synth import synth_stream
+
+    df = synth_stream(seed=3, span=700.0, attacks=())
+    clf = Classifier(ClfSpec("t", "lgbm", {"n_estimators": 5, "num_leaves": 4}, list(SOURCE_COLS)),
+                     list(SOURCE_COLS)).fit(synth_stream(seed=4, span=600.0, attacks=(("T", 200, 100, 20.0),)))
+    pre = df.filter(pl.col("t") < 360.0).with_columns((pl.col("t") + 0.0).alias("t"))
+    ri = bench.compute_ref_init(pre, {"w": 10.0, "epoch": 60.0, "warmup_epochs": 3}, clf, 360.0, 360.0)
+    assert ri["n_updates"] == 6 and len(ri["mean"]) == len(ri["var"])

@@ -48,6 +48,10 @@ def main():
              .config("spark.sql.execution.arrow.pyspark.enabled", "true")
              .config("spark.sql.execution.arrow.maxRecordsPerBatch", "20000").getOrCreate())
     spark.sparkContext.setLogLevel("WARN")
+    if c.get("warmup"):  # start executors / python workers before measurement; touches no records
+        from pyspark.sql.types import LongType, StructField, StructType
+        spark.range(0, 64).repartition(int(c["warmup"])).mapInPandas(
+            lambda it: it, StructType([StructField("id", LongType())])).count()
     wf = open(out / "windows.csv", "a", newline="")
     wr = csv.DictWriter(wf, WCOLS, extrasaction="ignore")
     if wf.tell() == 0:
@@ -84,6 +88,7 @@ def main():
         eng.process(data, final=final, batch_id=bid)
         rec = eng.log[-1]
         rec["wall_s"] = time.time() - t0
+        rec["wall"] = time.time()  # end of batch (host-comparable epoch seconds; used by streaming/bench.py)
         rec["eos_seen"] = state["eos"]
         logf.write(json.dumps(rec) + "\n")
         logf.flush()
@@ -93,6 +98,7 @@ def main():
     q = (parsed.writeStream.foreachBatch(foreach)
          .trigger(processingTime=f"{c.get('trigger_s', 1)} seconds")
          .option("checkpointLocation", c.get("checkpoint_dir", f"/tmp/ckpt/{run_id}_{int(time.time())}")).start())
+    (out / "ready").write_text(str(time.time()))
     while not state["done"] and q.isActive:
         q.awaitTermination(1)
     q.stop()

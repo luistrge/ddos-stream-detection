@@ -20,7 +20,7 @@ The detector follows the three principles derived in Section~\ref{sec:discussion
 \draw[->,line width=0.9pt] (flt) -- node[above,lab] {flagged} (clf);
 \draw[->,line width=0.9pt] (clf) -- (out);
 \draw[->,line width=0.6pt,black!60] (flt.north) -- ++(0,0.35) -| node[pos=0.25,above,lab] {not flagged: labeled benign, no classification} (out.north);
-\draw[->,line width=0.6pt,black!60] (clf.south) |- node[pos=0.7,below,lab] {alarm / hold} (ref.east);
+\draw[->,line width=0.6pt,black!60] (clf.south) |- node[pos=0.25,right,lab] {alarm / hold} (ref.east);
 \draw[->,line width=0.6pt,black!60] (agg.south) |- node[pos=0.7,below,lab] {window vector} (ref.west);
 \draw[->,line width=0.6pt,black!60] (ref.north -| flt.south) -- (flt.south);
 \end{tikzpicture}

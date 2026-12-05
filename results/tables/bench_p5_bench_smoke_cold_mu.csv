@@ -1,0 +1,2 @@
+detector,workers,mu_median_of_repeats,mu_rep_median,mu_rep_min,mu_rep_max,n_repeats,mu_processed_max_median
+two_stage,1,1000.0,1000.0,1000.0,1000.0,1,892.2289695859866
