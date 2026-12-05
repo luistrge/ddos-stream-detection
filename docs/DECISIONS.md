@@ -167,3 +167,15 @@ Format: **what** was decided · **alternatives discarded** · **why**.
 - Why: the producer on the same host could not deliver more than ~14k rec/s (falls behind, bursts, late drops), far
   below Spark's capacity (mu_sat >= 55k), so the ramp would measure the load generator; the first engine re-scanned
   pending rows (cost grew with window size), which would have penalized the two-stage design unfairly.
+
+## D-019 Exclusion reasons for LUCID, Gumaste and SSK-DDoS (2026-12-05)
+- What: the three works meet the stated inclusion criteria; they are excluded because they add no evidence on our
+  questions beyond the included works. LUCID: per-packet input that flow records lack; cost of one model on
+  class-balanced test sets without a streaming platform. Gumaste: KDD Cup 99 + one own ICMP flood; only time to
+  process stored captures vs 1-3 nodes, no sustained rate or delay. SSK-DDoS: same authors and design as KS-DDoS
+  (per-flow type classification of CIC-DDoS2019, complexity argument instead of measurement, own predictions stored
+  for retraining) and destination port as a feature.
+- Alternatives: include SSK-DDoS instead of KS-DDoS (it uses Kafka + Spark like us); also cite that its deployment test
+  re-classifies the training day's flows (Table 4).
+- Why: KS-DDoS is already analyzed throughout (comparison table, gaps); swapping would rewrite several sections for no
+  new evidence. Sources: LUCID Alg. 1, Sec. IV, V, VII; Gumaste Table 3, Figs. 7-9; SSK-DDoS Table 1, Sec. 5.1.
