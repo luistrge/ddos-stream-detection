@@ -18,9 +18,9 @@ import polars as pl
 
 TOL = 0.03
 RUNS = {
-    5.0: ["p3_sweep_val_robust", "p3_sweep_val"],
+    5.0: ["p3_sweep_val_robust", "p3_sweep_val", "p3_sweep_val_hold_w5"],
     2.0: ["p3_ablation_w2"],
-    10.0: ["p3_ablation_w10", "p3_sweep_val_v3"],
+    10.0: ["p3_ablation_w10", "p3_sweep_val_v3", "p3_sweep_val_hold_w10"],
 }
 
 

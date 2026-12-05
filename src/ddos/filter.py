@@ -43,7 +43,8 @@ class DetectorConfig:
     warmup_epochs: int = 5  # fail-open (everything flagged) until the reference has this many updates
     min_n: int = 1  # minimum flows for window means to be defined
     policy: str = "protected"
-    protect_on: str = "flag"  # "flag" | "alarm": what counts as "judged attack" for protection
+    protect_on: str = "flag"  # "flag" | "alarm" | "alarm_hold": what counts as "judged attack" for protection
+    hold_exit: int = 12  # alarm_hold: consecutive calm windows (score <= admit_max or theta, unflagged) to resume
     max_freeze_epochs: int = 30
     alarm_min: int = 3  # min flows labeled attack by the classifier for an alarm
     admit_max: float | None = None  # guard band: windows scoring above this are not admitted (None = theta)
@@ -52,7 +53,7 @@ class DetectorConfig:
     def __post_init__(self):
         assert self.mode in MODES, self.mode
         assert self.score in SCORES, self.score
-        assert self.protect_on in ("flag", "alarm")
+        assert self.protect_on in ("flag", "alarm", "alarm_hold")
         r = self.epoch / self.w
         assert abs(r - round(r)) < 1e-9 and r >= 1, "epoch must be a multiple of w"
         self.stats = tuple(self.stats)
@@ -84,6 +85,8 @@ class Detector:
         self._last_decided: int | None = None
         self._last_closed: int | None = None
         self._pending: dict[int, tuple[bool, float, bool]] = {}
+        self._hold = False  # alarm_hold: reference closed since the last confirmed alarm
+        self._calm = 0
 
     # ------------------------------------------------------------------------------------------
     @property
@@ -145,10 +148,19 @@ class Detector:
         else:
             alarm, label_all = bool(sent and (n_pred_attack or 0) >= c.alarm_min), False
         judged = f if c.protect_on == "flag" else alarm
-        if c.admit_max is not None and c.score != "static" and s > c.admit_max:
+        if c.protect_on == "alarm_hold":
+            if alarm:
+                self._hold, self._calm = True, 0
+            elif self._hold:
+                calm = (not f) and s <= (c.admit_max if c.admit_max is not None else c.theta)
+                self._calm = self._calm + 1 if calm else 0
+                if self._calm >= c.hold_exit:
+                    self._hold = False
+            judged = alarm or self._hold
+        if c.protect_on != "alarm_hold" and c.admit_max is not None and c.score != "static" and s > c.admit_max:
             judged = True  # guard band: suspicious-but-unflagged windows stay out of the reference
         self.ref.offer(x_all, judged_attack=judged and warm, x_sanitized=x_sanitized if sent else None)
         if (k + 1) % self.wpe == 0:
             self.ref.end_epoch()
         return {"k": k, "score": s, "flag": f, "sent": sent, "alarm": alarm, "label_all": label_all,
-                "warm": warm}
+                "warm": warm, "hold": self._hold}
