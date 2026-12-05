@@ -223,3 +223,6 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   against run length). Cost-model slope b = 10.5 is above the ~3 CPU-s/1e6 standalone estimate (H refuted on b).
   **Decision:** RQ2 answered with saturation mu, 8k latency and the cost model (D-018); 16k reported as a load-generator
   limit.
+  *Note (results-verifier):* the replayed portion is [t_from, t_from + dur) — 300 s (240 s for the real-time flood) —
+  not the config's t_to: benign-dominant 14:30–14:35 (390 benign + 136 TFTP records, rho0 1.7533), flood 11:07–11:12
+  (2,559,785 DrDoS_DNS + 425 benign, rho0 8,534). Paper text corrected accordingly.
