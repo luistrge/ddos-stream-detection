@@ -104,3 +104,9 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
 - **[TEST-DAY ACCESS]** run `p6_classifier_final-20261205T002117Z`: final classifier lgbm_top8 evaluated on 03-11
 
 - **[TEST-DAY ACCESS]** run `p6_classifier_final-20261205T002117Z`: final classifier lgbm_no_tcpfp evaluated on 03-11
+
+- **[TEST-DAY ACCESS]** run `p6_sweep_test-20261205T002310Z`: sim_sweep on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
+
+- **[TEST-DAY ACCESS]** run `p6_sweep_test_top8-20261205T002321Z`: sim_sweep on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_top8
+
+- **[TEST-DAY ACCESS]** run `p6_rq3_test-20261205T002332Z`: rq3 on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
