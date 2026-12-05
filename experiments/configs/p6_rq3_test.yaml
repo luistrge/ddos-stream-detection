@@ -1,7 +1,7 @@
 # Phase 6 [TEST-DAY ACCESS] RQ3 on 03-11 with the frozen design D-014 (theta 1.5); attack = Syn flood (9 min, extended), probe = UDP flood: reference policies vs attack duration and vs a legitimate shift.
 # Background = all 03-11 benign flows (out-of-sample p: the final model is trained on 01-12), tiled twice.
-# Attack = TFTP flood (unseen by the split classifier), thinned by `keep`, repeated to each duration
-# (declared synthetic extension: the longest real flood lasts ~27 min). Probe = DrDoS_UDP flood, 60 min later.
+# Attack = 03-11 Syn flood (SYN types were in the final classifier's training day), thinned by `keep`, repeated to each duration
+# (declared synthetic extension: the longest real flood lasts ~27 min). Probe = 03-11 UDP flood, 60 min later.
 kind: rq3
 seed: 0
 day: "03-11"

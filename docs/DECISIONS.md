@@ -128,3 +128,15 @@ Format: **what** was decided · **alternatives discarded** · **why**.
 - Why: among non-freezing policies, the only one whose recall does not decay with attack duration at
   every tested intensity (RQ3 validation runs p4_rq3_val_final-20261205T001701Z); θ then chosen by the
   fixed RQ1 criterion. Price: at θ = 1.5 about 44% of benign-only windows are sent to the classifier.
+
+## D-015 RQ3 intensities on the test day (logged after audit 2)
+- What: keeps [1.0, 0.0015, 0.0003] for the 03-11 Syn flood, chosen to reproduce the validation intensities
+  (full; ≈12 rec/s; ≈2.5 rec/s) from the flood's rate (≈8.2k rec/s, computed from labels of the test day when the
+  config was written, before the RQ3 test run).
+- Why: same relative design as validation (D-014 runs). The choice uses the test day's label-based flood rate;
+  no detector parameter depends on it.
+
+## D-016 Test-day recall reported with a novelty breakdown
+- What: run p6_novelty_test (exact feature-vector match against the training day). 70.1% of 03-11 attack records
+  (99.5% of PortMap) have a training-day twin; novel-vector recall 0.9998 overall, 0.943 for PortMap (914 records).
+- Why: audit 2 finding 1; the PortMap claim of generalization was overstated.

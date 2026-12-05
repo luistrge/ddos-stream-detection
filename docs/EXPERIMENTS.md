@@ -131,3 +131,10 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
 - **Hypothesis (before running):** H2. μ grows sub-linearly with workers (one host, Python UDF serialization);
   on the flood stream f ≈ 1 so two-stage ≈ classify-all; on the benign-dominant stream two-stage sustains a higher
   λ than classify-all; latency grows sharply once λ > μ; memory stays bounded.
+- **Aborted (2026-12-05):** first p5_bench_flood campaign after 1 worker × 5 rates (+ part of repeat 2). Reason (found
+  in the run files, before any result was used): the replay stream has a fixed event-time density (7,650 rec/s) so at
+  λ = 2,000 event time advances 4× slower than wall time (one window closed per 90-s run; latency dominated by the
+  watermark wait) and at 32,000 4× faster (more windows/epochs per micro-batch). Throughput and latency were confounded
+  with the replay speed. Fix: density matched to λ (thinning/replication per rate), so event time ≈ wall time.
+
+- **[TEST-DAY ACCESS]** run `p6_novelty_test-20261205T045554Z`: novelty breakdown of p6_classifier_final-20261205T002117Z/lgbm_full on 03-11

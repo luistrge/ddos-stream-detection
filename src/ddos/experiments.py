@@ -310,9 +310,10 @@ def _tile(Wa: pl.DataFrame, n_windows: int) -> pl.DataFrame:
 def rq3(cfg: dict, run) -> dict:
     """Reference policies vs attack duration and vs a legitimate level shift (synthetic, declared).
 
-    Background: benign flows of the 01-12 validation period (out-of-sample p), tiled `bg_copies` times.
-    Attack: the TFTP flood (unseen in training for the split model), thinned by `keep`, repeated to the
-    requested duration. Probe: the DrDoS_UDP validation flood, inserted `probe_after_min` after the attack.
+    Background: benign flows of `day` with t >= t_split (validation: 01-12 after the split, out-of-sample p;
+    test: all of 03-11), tiled `bg_copies` times. Attack: the `attack_label` flood (TFTP on validation, unseen
+    by the split model; Syn on the test day), thinned by `keep`, repeated to the requested duration.
+    Probe: the `probe_label` flood, inserted `probe_after_min` after the attack.
     """
     from sim.simulator import run_detector
 

@@ -1,0 +1,81 @@
+{
+ "run_id": "p6_novelty_test-20261205T045554Z",
+ "wall_s": 16.4,
+ "distinct_train_vectors": 7990405,
+ "attack_share_novel": 0.2986500944442189,
+ "attack_novel_frac_pred_attack": 0.9998059771204978,
+ "attack_novel_n": 5921982,
+ "attack_seen_frac_pred_attack": 0.999934638093135,
+ "attack_seen_n": 13907183,
+ "benign_share_novel": 0.9835809820969921,
+ "benign_novel_frac_pred_attack": 0.027931448025068667,
+ "benign_novel_n": 51698,
+ "benign_seen_frac_pred_attack": 0.1320973348783314,
+ "benign_seen_n": 863,
+ "by_label": {
+  "BENIGN|seen": {
+   "n": 863,
+   "frac_pred_attack": 0.1320973348783314
+  },
+  "BENIGN|novel": {
+   "n": 51698,
+   "frac_pred_attack": 0.027931448025068667
+  },
+  "LDAP|seen": {
+   "n": 1903887,
+   "frac_pred_attack": 0.9999994747587435
+  },
+  "LDAP|novel": {
+   "n": 11235,
+   "frac_pred_attack": 0.9930574098798398
+  },
+  "MSSQL|seen": {
+   "n": 5471772,
+   "frac_pred_attack": 0.9999804450916449
+  },
+  "MSSQL|novel": {
+   "n": 315681,
+   "frac_pred_attack": 0.9996135339155666
+  },
+  "NetBIOS|seen": {
+   "n": 3648937,
+   "frac_pred_attack": 0.9999397084685211
+  },
+  "NetBIOS|novel": {
+   "n": 8560,
+   "frac_pred_attack": 0.9885514018691589
+  },
+  "Portmap|seen": {
+   "n": 186046,
+   "frac_pred_attack": 0.9999784999408748
+  },
+  "Portmap|novel": {
+   "n": 914,
+   "frac_pred_attack": 0.9431072210065645
+  },
+  "Syn|seen": {
+   "n": 3584,
+   "frac_pred_attack": 0.8479352678571429
+  },
+  "Syn|novel": {
+   "n": 4409521,
+   "frac_pred_attack": 0.9998945463690955
+  },
+  "UDP|seen": {
+   "n": 2691416,
+   "frac_pred_attack": 0.9999881103478615
+  },
+  "UDP|novel": {
+   "n": 1175739,
+   "frac_pred_attack": 0.9997278307515528
+  },
+  "UDPLag|seen": {
+   "n": 1541,
+   "frac_pred_attack": 1.0
+  },
+  "UDPLag|novel": {
+   "n": 332,
+   "frac_pred_attack": 0.9578313253012049
+  }
+ }
+}
