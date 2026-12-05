@@ -68,11 +68,15 @@ def _run_engine(spark, df, clf, cfg, chunks, lateness=2.0, **kw):
     return pl.DataFrame(eng.rows).sort("k"), eng
 
 
-@pytest.mark.parametrize("policy", ["sanitized", "protected"])
+@pytest.mark.parametrize("policy", ["sanitized", "protected", "final"])
 @pytest.mark.parametrize("shuffled", [False, True])
 def test_equivalence(spark, data, policy, shuffled):
     df, clf = data
-    cfg = DetectorConfig(w=W, epoch=60.0, mode="two_stage", policy=policy, warmup_epochs=2, theta=4.0)
+    if policy == "final":  # D-014 design (alarm-triggered hold, clipping), scaled to the short test stream
+        cfg = DetectorConfig(w=W, epoch=60.0, mode="two_stage", policy="protected", protect_on="alarm_hold",
+                             admit_max=2.0, hold_exit=12, clip_c=3.0, warmup_epochs=2, theta=1.5)
+    else:
+        cfg = DetectorConfig(w=W, epoch=60.0, mode="two_stage", policy=policy, warmup_epochs=2, theta=4.0)
     ref = _sim(df, clf, cfg)
     chunks = _chunks(df, 6, seed=1, shuffle_span=1.0 if shuffled else 0.0)
     got, eng = _run_engine(spark, df, clf, cfg, chunks)
