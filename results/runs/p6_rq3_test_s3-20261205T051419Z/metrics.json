@@ -1,0 +1,17 @@
+{
+ "run_id": "p6_rq3_test_s3-20261205T051419Z",
+ "wall_s": 64.3,
+ "n_rows": 432,
+ "attack": {
+  "label": "Syn",
+  "labels": "Syn;UDPLag",
+  "lo": 41340.0,
+  "hi": 41880.0
+ },
+ "probe": {
+  "label": "UDP",
+  "labels": "UDP;MSSQL",
+  "lo": 39120.0,
+  "hi": 39840.0
+ }
+}

@@ -1,0 +1,17 @@
+5f97e3e2b72a5e8b746831396675bb9f907eecd4-dirty
+M streaming/bench.py
+?? experiments/configs/p5_bench_flood_smoke.yaml
+?? results/logs/
+?? results/runs/bench_p5_bench_flood_smoke_two_stage_w1_l5000_r1-20261205T035536Z/
+?? results/runs/bench_p5_bench_flood_two_stage_w1_l10000_r1-20261205T035205Z/
+?? results/runs/bench_p5_bench_flood_two_stage_w1_l20000_r1-20261205T035218Z/
+?? results/runs/bench_p5_bench_flood_two_stage_w1_l2500_r1-20261205T034131Z/
+?? results/runs/bench_p5_bench_flood_two_stage_w1_l2500_r2-20261205T035243Z/
+?? results/runs/bench_p5_bench_flood_two_stage_w1_l40000_r1-20261205T035230Z/
+?? results/runs/bench_p5_bench_flood_two_stage_w1_l5000_r1-20261205T035152Z/
+?? results/runs/bench_p5_bench_smoke_cold_two_stage_w1_l1000_r1-20261205T003325Z/
+?? results/runs/bench_p5_bench_smoke_w1_l2000_r1-20261205T001852Z/
+?? results/runs/bench_p5_bench_smoke_w1_l4000_r1-20261205T002002Z/
+?? results/runs/bench_p5_bench_smoke_warm_two_stage_w1_l1000_r1-20261205T003211Z/
+?? results/runs/bench_p5_bench_smoke_warm_two_stage_w1_l4000_r1-20261205T002822Z/
+?? results/runs/bench_p5_bench_smoke_warm_two_stage_w1_l4000_r1-20261205T003010Z/

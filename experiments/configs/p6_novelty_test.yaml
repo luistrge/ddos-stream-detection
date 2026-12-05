@@ -1,0 +1,6 @@
+# Phase 6 [TEST-DAY ACCESS]: novelty breakdown of the frozen final classifier on 03-11 (no fitting).
+kind: classifier_novelty
+frozen: true
+train_day: "01-12"
+test_day: "03-11"
+preds: p6_classifier_final-20261205T002117Z/lgbm_full

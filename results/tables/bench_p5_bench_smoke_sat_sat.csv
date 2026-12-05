@@ -1,0 +1,3 @@
+detector,workers,n,mu_sat_median,C_sat_median
+classify_only,1,1,68645.4400039541,31.339996089679158
+two_stage,1,1,57838.72897353992,36.598249656521745

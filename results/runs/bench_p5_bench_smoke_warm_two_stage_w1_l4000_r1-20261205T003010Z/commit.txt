@@ -1,0 +1,37 @@
+0654c57a1e98d501180aa34b9697cfe02c88346a-dirty
+M Makefile
+ M streaming/job.py
+ M streaming/producer.py
+?? experiments/configs/p5_bench_benign.yaml
+?? experiments/configs/p5_bench_flood.yaml
+?? experiments/configs/p5_bench_smoke_cold.yaml
+?? experiments/configs/p5_bench_smoke_warm.yaml
+?? paper/final/figures/fig_data_timeline.pdf
+?? paper/final/figures/fig_rq1_cost.pdf
+?? paper/final/figures/fig_rq1_curves.pdf
+?? paper/final/figures/fig_rq1_window.pdf
+?? paper/final/figures/fig_rq3_cost.pdf
+?? paper/final/figures/fig_rq3_duration.pdf
+?? paper/final/figures/fig_rq3_time.pdf
+?? paper/final/parts/
+?? paper/final/tables/
+?? results/figures/fig_data_timeline.pdf
+?? results/figures/fig_rq1_cost.pdf
+?? results/figures/fig_rq1_curves.pdf
+?? results/figures/fig_rq1_window.pdf
+?? results/figures/fig_rq3_cost.pdf
+?? results/figures/fig_rq3_duration.pdf
+?? results/figures/fig_rq3_time.pdf
+?? results/logs/
+?? results/runs/bench_p5_bench_smoke_w1_l2000_r1-20261205T001852Z/
+?? results/runs/bench_p5_bench_smoke_w1_l4000_r1-20261205T002002Z/
+?? results/runs/bench_p5_bench_smoke_warm_two_stage_w1_l4000_r1-20261205T002822Z/
+?? results/runs/bench_p5_bench_smoke_warm_two_stage_w1_l4000_r1-20261205T003010Z/
+?? results/tables/bench_p5_bench_smoke.csv
+?? results/tables/bench_p5_bench_smoke_mu.csv
+?? results/tables/bench_p5_bench_smoke_warm.csv
+?? results/tables/bench_p5_bench_smoke_warm_mu.csv
+?? results/tables/figures_data.json
+?? src/ddos/figures.py
+?? streaming/bench.py
+?? tests/test_figures.py

@@ -1,0 +1,2 @@
+detector,workers,mu,n_repeats,need_sustained,mu_saturation,C_at_mu,C_by_rate,sustained_count_by_rate
+two_stage,1,0.0,1,1,1727.1699970228801,,"{""2000.0"": 1710.2594884791847}","{""2000.0"": 0}"

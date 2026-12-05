@@ -1,0 +1,45 @@
+bootstrap: kafka:9092
+checkpoint_dir: /tmp/ckpt/bench_p5_rq2_flood_classify_only_w1_sat_r2-20261205T125817Z
+detector:
+  admit_max: 2.0
+  clip_c: 3.0
+  epoch: 60.0
+  hold_exit: 12
+  mode: classify_all
+  policy: protected
+  protect_on: alarm_hold
+  ref_init:
+    frozen_epochs: 0
+    mean:
+    - 4.443313107798579
+    - 3.495276475527688
+    - 0.18386735257657405
+    - 8.98856890305325
+    - 8.298519382443974
+    - 5.958670024940698
+    - 0.001156028395858055
+    n_updates: 5
+    var:
+    - 0.10523269546135089
+    - 0.4699530305486717
+    - 0.027851301295871073
+    - 0.8493809687888465
+    - 0.8829609574492457
+    - 0.14816594174423145
+    - 1.8339849062548034e-05
+  score: zmax
+  theta: 1.5
+  w: 10.0
+  warmup_epochs: 5
+force_send_fraction: null
+lateness: 2.0
+max_offsets_per_trigger: 300000
+model: /app/models/p2_classifiers-20261204T235223Z/lgbm_full
+out_dir: /app/results/runs
+partitions: 8
+run_id: bench_p5_rq2_flood_classify_only_w1_sat_r2-20261205T125817Z
+schema: /app/results/runs/bench_p5_rq2_flood_classify_only_w1_sat_r2-20261205T125817Z/schema.json
+store_dir: /store/bench_p5_rq2_flood_classify_only_w1_sat_r2-20261205T125817Z
+topic: bench_1796475498_1_32000_2
+trigger_s: 1
+warmup: 2

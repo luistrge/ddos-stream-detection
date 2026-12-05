@@ -1,0 +1,114 @@
+name: p5_rq2_costmodel
+stream:
+  day: 01-12
+  t_from: 52200.0
+  t_to: 53100.0
+  scenario: real
+  match_density: true
+  jitter: 30.0
+  seed: 0
+  drop_attack: true
+detectors:
+- name: f0
+  mode: two_stage
+  force_send_fraction: 0.0
+  w: 10.0
+  epoch: 60.0
+  score: zmax
+  theta: 1.5
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  warmup_epochs: 5
+- name: f025
+  mode: two_stage
+  force_send_fraction: 0.25
+  w: 10.0
+  epoch: 60.0
+  score: zmax
+  theta: 1.5
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  warmup_epochs: 5
+- name: f05
+  mode: two_stage
+  force_send_fraction: 0.5
+  w: 10.0
+  epoch: 60.0
+  score: zmax
+  theta: 1.5
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  warmup_epochs: 5
+- name: f1
+  mode: two_stage
+  force_send_fraction: 1.0
+  w: 10.0
+  epoch: 60.0
+  score: zmax
+  theta: 1.5
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  warmup_epochs: 5
+workers:
+- 2
+rates:
+- 16000
+duration_s: 150
+repeats: 3
+model: models/p2_classifiers-20261204T235223Z/lgbm_full
+lateness: 2.0
+warm_start: true
+warm_s: 300
+cooldown_s: 20
+drain_s: 40
+kafka_partitions: 8
+max_offsets_per_trigger: 200000
+trigger_s: 1
+producer_procs: 4
+cgroup_sample_s: 1
+workers_now: 2
+rate_now: 16000.0
+repeat_now: 1
+detector_now:
+  mode: two_stage
+  w: 10.0
+  epoch: 60.0
+  score: zmax
+  theta: 1.5
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  warmup_epochs: 5
+  ref_init:
+    mean:
+    - 9.93314918947646
+    - 1.6652345140335403
+    - 1.2928223020196599
+    - 3.2891686205280033
+    - 10.319563611660234
+    - 2.592489246637039
+    - 0.0008793598103166308
+    var:
+    - 0.20654667749823902
+    - 0.13223543955393915
+    - 0.27908474413363354
+    - 0.5394887191640306
+    - 8.102726274601718
+    - 0.44868704121452363
+    - 9.091522195071054e-06
+    n_updates: 5
+    frozen_epochs: 0

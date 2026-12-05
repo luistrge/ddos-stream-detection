@@ -100,3 +100,30 @@ def test_epoch_batched_driving_matches_alternating():
             i = j
         assert [o["alarm"] for o in out] == Wd["alarm"].to_list()
         assert [o["flag"] for o in out] == Wd["flag"].to_list()
+
+
+def test_ref_init_warm_start_matches_continuation():
+    """Starting from a saved reference state reproduces the decisions of an uninterrupted run (epoch-aligned)."""
+    from ddos.filter import Detector
+    from sim.simulator import window_matrices
+
+    df = synth_stream(seed=6)
+    cfg = DetectorConfig(w=10.0, theta=1.5, policy="contaminated", clip_c=3.0)
+    W = aggregate_windows(df, cfg.w)
+    X, Xs = window_matrices(W, cfg.w, cfg.min_n)
+    ks, npred = W["k"].to_list(), W["npred"].to_numpy()
+    det = Detector(cfg)
+    cut = next(i for i, k in enumerate(ks) if i > len(ks) // 2 and k % det.wpe == 0)
+    full = []
+    for i, k in enumerate(ks):
+        det.decide(k, X[i])
+        s = det.needs_classifier(k)
+        full.append(det.close(k, int(npred[i]) if s else None, Xs[i] if s else None, X[i]))
+        if i == cut - 1:
+            state = det.ref.state()
+    det2 = Detector(DetectorConfig(w=10.0, theta=1.5, policy="contaminated", clip_c=3.0, ref_init=state))
+    for i in range(cut, len(ks)):
+        det2.decide(ks[i], X[i])
+        s = det2.needs_classifier(ks[i])
+        o = det2.close(ks[i], int(npred[i]) if s else None, Xs[i] if s else None, X[i])
+        assert (o["flag"], o["alarm"]) == (full[i]["flag"], full[i]["alarm"])

@@ -208,13 +208,16 @@ def filter_cost(df: pl.DataFrame, w: float, n: int = 2_000_000, reps: int = 3) -
     return {"cpu_s_per_1e6": float(np.median(ts)), "min": float(min(ts)), "max": float(max(ts)), "n": sub.height}
 
 
-def _scenario_streams(df: pl.DataFrame, names: list[str], seed: int):
+def _scenario_streams(df: pl.DataFrame, names: list[str], seeds):
+    """Yields (name, seed, scenario, stream). The real ratio has no randomness: it is yielded once (seed -1)."""
     from .replay import apply_scenario, ratio_scenario
 
+    seeds = [seeds] if isinstance(seeds, int) else list(seeds)
     nb, na = int((df["y"] == 0).sum()), int((df["y"] == 1).sum())
     for name in names:
-        sc = ratio_scenario(name, nb, na, seed=seed)
-        yield name, sc, (df if name == "real" else apply_scenario(df, sc))
+        for sd in ([-1] if name == "real" else seeds):
+            sc = ratio_scenario(name, nb, na, seed=max(sd, 0))
+            yield name, sd, sc, (df if name == "real" else apply_scenario(df, sc))
 
 
 def sim_sweep(cfg: dict, run) -> dict:
@@ -242,17 +245,18 @@ def sim_sweep(cfg: dict, run) -> dict:
     all_stats = WINDOW_STATS + (ENTROPY_STATS if entropy else ())
     df = add_flow_stats(load_stream(day, cfg["preds"], entropy))
     run.log.info(f"stream {day}: {df.height} rows")
-    fc = filter_cost(df, w)
+    fc = ({"cpu_s_per_1e6": float(cfg["c_filter"]), "source": "config (clean measurement)"} if "c_filter" in cfg
+          else filter_cost(df, w))
     c_clf = float(cfg["c_clf"])
     run.log.info(f"filter cost {fc}; classifier cost {c_clf}")
     t0, t1 = float(cfg["eval_t0"]), float(cfg.get("eval_t1") or df["t"].max())
     rows, ep_rows = [], []
     floods = flood_intervals(df, cfg.get("flood_min_per_min", 1000), cfg.get("flood_merge_gap_min", 0))
     run.save_table(floods, "flood_intervals")
-    for sname, sc, s in _scenario_streams(df, cfg.get("scenarios", ["real"]), seed):
-        ep = episodes_in(s, floods)
+    for sname, sd, sc, s in _scenario_streams(df, cfg.get("scenarios", ["real"]), cfg.get("seeds", seed)):
+        ep = episodes_in(s, floods, min_flows=cfg.get("episode_min_flows", 50))
         W = aggregate_windows(s, w, p_col="p", thr=cfg.get("threshold", 0.5), entropy=entropy)
-        run.log.info(f"scenario {sname}: {s.height} rows, {W.height} windows, keep={sc.attack_keep:.5f} "
+        run.log.info(f"scenario {sname} seed {sd}: {s.height} rows, {W.height} windows, keep={sc.attack_keep:.5f} "
                      f"copies={sc.benign_copies}, episodes={ep.filter(~pl.col('minor')).height}")
         for d in cfg["detectors"]:
             d = dict(d)
@@ -265,10 +269,10 @@ def sim_sweep(cfg: dict, run) -> dict:
                 Wd, info = run_detector(W, dc, all_stats, entropy=entropy)
                 m = evaluate(Wd, ep, w, t0, t1, c_filter=fc["cpu_s_per_1e6"], c_clf=c_clf)
                 eps = m.pop("episodes")
-                rows.append({"scenario": sname, "detector": name, "theta": dc.theta, "mode": dc.mode,
+                rows.append({"scenario": sname, "seed": sd, "detector": name, "theta": dc.theta, "mode": dc.mode,
                              "score": dc.score, "policy": dc.policy, **m})
                 for e in eps:
-                    ep_rows.append({"scenario": sname, "detector": name, "theta": dc.theta, **e})
+                    ep_rows.append({"scenario": sname, "seed": sd, "detector": name, "theta": dc.theta, **e})
             run.log.info(f"  {name}: done {len(thetas)} thetas")
     tab = pl.DataFrame(rows)
     run.save_table(tab, "sweep")
@@ -307,12 +311,38 @@ def _tile(Wa: pl.DataFrame, n_windows: int) -> pl.DataFrame:
     return pl.concat(parts).filter(pl.col("k") < n_windows)
 
 
+def _profile(Wt: pl.DataFrame, prof: str, nwin: int, w: float, pulse_min: float = 5.0) -> pl.DataFrame:
+    """Expected-value thinning of an attack aggregate by a time profile phi(k) in [0, 1] (declared): counts are
+    rounded to phi*n and sums rescaled by the same exact ratio, so window means are preserved.
+    step: phi = 1; ramp: phi grows linearly from 0 to 1 over the attack; pulse: on/off every `pulse_min`."""
+    if prof == "step":
+        return Wt
+    k = Wt["k"].to_numpy()
+    if prof == "ramp":
+        phi = (k + 1) / nwin
+    elif prof == "pulse":
+        phi = ((k * w // (pulse_min * 60)) % 2 == 0).astype(float)
+    else:
+        raise ValueError(prof)
+    n = Wt["n"].to_numpy().astype(float)
+    n_new = np.round(phi * n)
+    ratio = np.where(n > 0, n_new / np.maximum(n, 1), 0.0)
+    cols = []
+    for c in Wt.columns:
+        if c == "k":
+            continue
+        v = Wt[c].to_numpy().astype(float) * ratio
+        cols.append(pl.Series(c, np.round(v) if Wt.schema[c].is_integer() else v).cast(Wt.schema[c]))
+    return pl.DataFrame([Wt["k"], *cols])
+
+
 def rq3(cfg: dict, run) -> dict:
     """Reference policies vs attack duration and vs a legitimate level shift (synthetic, declared).
 
-    Background: benign flows of the 01-12 validation period (out-of-sample p), tiled `bg_copies` times.
-    Attack: the TFTP flood (unseen in training for the split model), thinned by `keep`, repeated to the
-    requested duration. Probe: the DrDoS_UDP validation flood, inserted `probe_after_min` after the attack.
+    Background: benign flows of `day` with t >= t_split (validation: 01-12 after the split, out-of-sample p;
+    test: all of 03-11), tiled `bg_copies` times. Attack: the `attack_label` flood (TFTP on validation, unseen
+    by the split model; Syn on the test day), thinned by `keep`, repeated to the requested duration.
+    Probe: the `probe_label` flood, inserted `probe_after_min` after the attack.
     """
     from sim.simulator import run_detector
 
@@ -323,6 +353,7 @@ def rq3(cfg: dict, run) -> dict:
     w, thr, seed = float(cfg.get("w", 5.0)), cfg.get("threshold", 0.5), cfg.get("seed", 0)
     rng = np.random.default_rng(seed)
     day, t_split = cfg.get("day", "01-12"), float(cfg["t_split"])
+    check_test_access(cfg, run, day, f"rq3 on {day} with preds {cfg['preds']}")
     df = load_stream(day, cfg["preds"]).filter(pl.col("t") >= t_split)
     epoch = float(cfg.get("detector", {}).get("epoch", 60.0))
     # ---- background (benign only), tiled; period rounded to whole epochs
@@ -353,13 +384,17 @@ def rq3(cfg: dict, run) -> dict:
         Wa, ta_rel, na = flood(att["label"], att["lo"], att["hi"], keep)
         Wp, tp_rel, npb = flood(prb["label"], prb["lo"], prb["hi"], keep)
         run.log.info(f"keep={keep}: attack flood {na} flows/{Wa.height} windows; probe {npb} flows")
-        for dur in cfg["durations_min"]:
+        for prof, dur in [(p_, d_) for p_ in cfg.get("profiles", ["step"]) for d_ in cfg["durations_min"]]:
             nwin = int(dur * 60 / w)
             ks = k0 + int(cfg.get("attack_start_min", 45) * 60 / w)
-            W = _shift_add(Wbg, _tile(Wa, nwin), ks)
+            Wt = _profile(_tile(Wa, nwin), prof, nwin, w, cfg.get("pulse_min", 5.0))
+            k_first = int(Wt.filter(pl.col("A") > 0)["k"].min())
+            W = _shift_add(Wbg, Wt, ks)
             kp = ks + nwin + int(cfg.get("probe_after_min", 60) * 60 / w)
             W = _shift_add(W, Wp, kp)
-            t_a, t_e = ks * w + ta_rel, (ks + nwin) * w
+            # step: first record time; ramp/pulse: start of the first window with attack records (approximation)
+            t_a = ks * w + ta_rel if prof == "step" else (ks + k_first) * w
+            t_e = (ks + nwin) * w
             tp_a, tp_e = kp * w + tp_rel, (kp + Wp.height) * w
             ep = pl.DataFrame({"label": ["ATTACK", "PROBE"], "ep": [0, 1], "t_a": [t_a, tp_a], "t_a_start": [t_a, tp_a],
                                "t_e": [t_e, tp_e], "n_flows": [1, 1], "minor": [False, False]})
@@ -374,7 +409,7 @@ def rq3(cfg: dict, run) -> dict:
                 eps = {e["label"]: e for e in m.pop("episodes")}
                 post = Wd.filter((pl.col("k") >= ks + nwin + int((w + 10) // w) + 1) & (pl.col("k") < kp))
                 post_fa = post.filter(pl.col("alarm") & (pl.col("A") == 0)).height
-                rows.append({"keep": keep, "duration_min": dur, "policy": name,
+                rows.append({"keep": keep, "profile": prof, "duration_min": dur, "policy": name,
                              "R_attack": eps["ATTACK"]["R_flow_ep"], "D_attack": eps["ATTACK"]["D"],
                              "detected_attack": eps["ATTACK"]["detected"],
                              "f_during_attack": float(Wd.filter((pl.col("k") >= ks) & (pl.col("k") < ks + nwin))["sent"].mean()),
@@ -385,7 +420,8 @@ def rq3(cfg: dict, run) -> dict:
                              "FPR_flow": m["FPR_flow"], "false_alarms_per_h": m["false_alarms_per_h"],
                              "ref_mean_rate_end": info["ref"]["mean"][0]})
                 rv = recall_vs_time(Wd, t_a, t_e, w, bin_s=cfg.get("bin_s", 300))
-                curves.append(rv.with_columns(pl.lit(keep).alias("keep"), pl.lit(dur).alias("duration_min"),
+                curves.append(rv.with_columns(pl.lit(keep).alias("keep"), pl.lit(prof).alias("profile"),
+                                              pl.lit(dur).alias("duration_min"),
                                               pl.lit(name).alias("policy")))
         run.log.info(f"keep={keep} done")
     # ---- legitimate level shift (no attack): benign rate x `shift_factor` from `shift_at_min`
@@ -407,12 +443,13 @@ def rq3(cfg: dict, run) -> dict:
             Wd, _ = run_detector(Ws, DetectorConfig(**kw), WINDOW_STATS)
             aft = Wd.filter(pl.col("k") >= ks).with_columns(((pl.col("k") - ks) * w / 60).alias("min_after"))
             f_before = float(Wd.filter((pl.col("k") < ks) & pl.col("warm"))["sent"].mean())
-            roll = aft["sent"].rolling_mean(window_size=int(600 / w), min_samples=1).to_numpy()
-            rec = np.where(roll[int(600 / w):] <= f_before + 0.05)[0]  # back to the pre-shift level (+5 pp)
+            rw = int(120 / w)  # 2-min rolling mean (was 10 min: floor of 10 min; METHOD_REVIEW)
+            roll = aft["sent"].rolling_mean(window_size=rw, min_samples=rw).to_numpy()
+            rec = np.where(roll[rw - 1:] <= f_before + 0.05)[0]  # back to the pre-shift level (+5 pp)
             shift_rows.append({"shift_factor": fac, "policy": name, "f_before": f_before,
                                "f_after_1h": float(aft.filter(pl.col("min_after") < 60)["sent"].mean()),
                                "f_after_2h": float(aft.filter((pl.col("min_after") >= 60) & (pl.col("min_after") < 120))["sent"].mean()),
-                               "minutes_to_recover": float((rec[0] + int(600 / w)) * w / 60) if rec.size else None,
+                               "minutes_to_recover": float((rec[0] + rw) * w / 60) if rec.size else None,
                                "false_alarms_per_h_after": aft.filter(pl.col("alarm")).height / (aft.height * w / 3600),
                                "FP_flows_after": int(aft.filter(pl.col("sent"))["FP"].sum()),
                                "benign_flows_after": int(aft["B"].sum())})
@@ -421,3 +458,32 @@ def rq3(cfg: dict, run) -> dict:
     if shift_rows:
         run.save_table(pl.DataFrame(shift_rows), "shift")
     return {"n_rows": len(rows), "attack": att, "probe": prb}
+
+
+def classifier_novelty(cfg: dict, run) -> dict:
+    """Test-day predictions split by whether the record's feature vector also occurs in the training day
+    (exact match on the model's features; audit 2 finding 1). Reads saved predictions; fits nothing."""
+    preds, train_day, test_day = cfg["preds"], cfg.get("train_day", "01-12"), cfg.get("test_day", "03-11")
+    check_test_access(cfg, run, test_day, f"novelty breakdown of {preds} on {test_day}")
+    meta = json.loads((PREDS / preds / f"{test_day}.json").read_text())
+    assert meta["data"] == data_fingerprint(test_day)
+    feats, thr = meta["features"], meta["threshold"]
+    seen = _hash_features(scan_day(train_day), feats).unique().collect(engine="streaming")["h"]
+    lf = scan_day(test_day)
+    hv = pl.concat([lf.select("rid", "y", "label").collect(), _hash_features(lf, feats).collect()], how="horizontal")
+    p = pl.read_parquet(PREDS / preds / f"{test_day}.parquet")
+    d = hv.join(p, on="rid").with_columns((~pl.col("h").is_in(seen)).alias("novel"), (pl.col("p") >= thr).alias("pred"))
+    tab = (d.group_by(["label", "novel"]).agg(pl.len().alias("n"), pl.col("pred").mean().alias("frac_pred_attack"))
+           .sort(["label", "novel"]))
+    run.save_table(tab, "novelty_by_label")
+    out = {"distinct_train_vectors": len(seen)}
+    for cls, name in ((1, "attack"), (0, "benign")):
+        x = d.filter(pl.col("y") == cls)
+        out[f"{name}_share_novel"] = float(x["novel"].mean())
+        for nv in (True, False):
+            z = x.filter(pl.col("novel") == nv)
+            out[f"{name}_{'novel' if nv else 'seen'}_frac_pred_attack"] = float(z["pred"].mean()) if z.height else None
+            out[f"{name}_{'novel' if nv else 'seen'}_n"] = z.height
+    out["by_label"] = {f"{r['label']}|{'novel' if r['novel'] else 'seen'}": {"n": r["n"], "frac_pred_attack": r["frac_pred_attack"]}
+                       for r in tab.iter_rows(named=True)}
+    return out

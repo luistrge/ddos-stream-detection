@@ -1,0 +1,25 @@
+# RQ2 campaign: pure benign (drop_attack: only y=0 records of the slice, no trickle) stream, 01-12 [52200,53100) 14:30-14:45, warm prefix 14:25-14:30; density matched (DECLARED
+# synthetic scaling: k = lambda/rho0 jittered copies, rho0 ~ 2.3 rec/s). two_stage, classify_only, filter_only.
+# Rates are a first guess (low f -> cheap): the pre-campaign scan (p5_bench_smoke_pure) fixes them.
+name: p5_bench_rq2_pure_benign
+stream: {day: "01-12", t_from: 52200.0, t_to: 53100.0, scenario: real, match_density: true, jitter: 30.0, seed: 0, drop_attack: true}
+detectors:
+  - {name: two_stage, mode: two_stage, w: 10.0, epoch: 60.0, score: zmax, theta: 1.5, policy: protected, protect_on: alarm_hold, admit_max: 2.0, hold_exit: 12, clip_c: 3.0, warmup_epochs: 5}
+  - {name: classify_only, mode: classify_all, w: 10.0, epoch: 60.0, score: zmax, theta: 1.5, policy: protected, protect_on: alarm_hold, admit_max: 2.0, hold_exit: 12, clip_c: 3.0, warmup_epochs: 5}
+  - {name: filter_only, mode: filter_only, w: 10.0, epoch: 60.0, score: zmax, theta: 1.5, policy: protected, protect_on: alarm_hold, admit_max: 2.0, hold_exit: 12, clip_c: 3.0, warmup_epochs: 5}
+workers: [1, 2, 4]
+rates: [8000, 16000, 24000, 32000]
+duration_s: 90
+duration_by_rate: {16000: 300, 24000: 300}
+model: models/p2_classifiers-20261204T235223Z/lgbm_full   # split model
+lateness: 2.0
+warm_start: true        # reference warm-started from the offline simulator on [t_from-warm_s, t_from) (ref_init)
+warm_s: 300             # exactly 5 epochs (warmup_epochs 5)
+repeats: 3
+cooldown_s: 30
+drain_s: 60
+kafka_partitions: 8
+max_offsets_per_trigger: 200000
+trigger_s: 1
+producer_procs: 4
+cgroup_sample_s: 1

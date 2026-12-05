@@ -1,0 +1,134 @@
+\section{Trabajo relacionado}\label{sec:related}
+\subsection{Método de selección de la literatura}\label{sec:method}
+La investigación sobre detección de DDoS es extensa, por lo que solo incluimos los trabajos relacionados con al menos una de nuestras preguntas. % TODO(Luis): name the search engines/databases and the exact search strings, and the search dates.
+Cada uno de los tres autores reunió los trabajos de una parte del tema. Un trabajo califica si detecta ataques a partir de estadísticas de flujos o de ventanas de tiempo, se ejecuta sobre una plataforma de streaming o distribuida, o estudia el costo de la detección, cómo se modela el tráfico normal o cómo se eligen los conjuntos de datos. Catorce trabajos cumplen estos criterios, y las brechas derivadas en la Sección~\ref{sec:discussion} se refieren a ellos. Por línea: un detector estadístico~\cite{ganguly}, dos clasificadores de flujos~\cite{sharafaldin,awan}, cuatro detectores sobre plataformas de streaming~\cite{zhou,yahyaoui,patil,ahmad}, cuatro detectores de dos etapas~\cite{idhammad,banitalebi,shi,pandey}, dos trabajos sobre el modelado del tráfico normal~\cite{sommer,cretu} y una revisión de conjuntos de datos~\cite{ring}. Otros tres trabajos fueron leídos pero no incluidos: LUCID~\cite{lucid}, una red convolucional ligera para la detección de DDoS evaluada sobre ISCX y otros conjuntos de datos sin una plataforma de streaming; Gumaste et al.~\cite{gumaste}, que detecta DDoS en una nube privada OpenStack con Apache Spark; y SSK-DDoS~\cite{sskddos}, de los autores de KS-DDoS, que clasifica flujos de CIC-DDoS2019 con Kafka y Spark. % TODO(Luis): state the actual reason each of these three was excluded.
+Trece de los trabajos incluidos se discuten a continuación; la revisión de conjuntos de datos de Ring et al.~\cite{ring} se usó en la Sección~\ref{sec:dataset} para justificar nuestra elección de datos.
+
+Presentamos los detectores desde el más general hasta el más cercano a nuestro problema (Fig.~\ref{fig:funnel}). Comenzamos con los detectores estadísticos (Sección~\ref{sec:stat}), continuamos con los clasificadores de flujos (Sección~\ref{sec:clf}) y los detectores sobre plataformas de streaming (Sección~\ref{sec:stream}), y terminamos con los detectores de dos etapas (Sección~\ref{sec:two}). Una línea aparte, cómo se modela el tráfico normal (Sección~\ref{sec:normal}), sustenta la RQ3.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\def\h{0.6}
+\foreach \i/\wt/\wb/\c/\tc/\t/\p in {
+  0/8.4/7.7/black!8/black/Detectores estadísticos/{Ganguly et al.},
+  1/7.7/7.0/black!22/black/Clasificadores de flujos/{Sharafaldin et al., Awan et al.},
+  2/7.0/6.3/black!45/white/Detectores sobre plataformas de streaming/{Zhou et al., Yahyaoui et al., KS-DDoS, Ahmad et al.},
+  3/6.3/5.6/black!75/white/Detectores de dos etapas/{Idhammad et al., Banitalebi Dehkordi et al., DeepDDoS, Pandey \& Mishra}}{
+  \pgfmathsetmacro{\yt}{-\i*(\h+0.05)}
+  \pgfmathsetmacro{\yb}{\yt-\h}
+  \fill[\c] (-\wt/2,\yt) -- (\wt/2,\yt) -- (\wb/2,\yb) -- (-\wb/2,\yb) -- cycle;
+  \node[text=\tc,align=center,font=\scriptsize] at (0,\yt-\h/2) {\textbf{\t}\\[-2pt]{\tiny\p}};}
+\node[font=\scriptsize,align=center,draw=black!40,rounded corners=2pt,inner sep=2.5pt,text width=8.0cm] at (0,-3.0)
+ {\textbf{Línea de apoyo:} modelado del tráfico normal (Sommer \& Paxson, Cretu et al.)};
+\end{tikzpicture}
+\caption{Organización de los detectores revisados, del más general (arriba) al más cercano a nuestro problema (abajo).}
+\label{fig:funnel}
+\end{figure}
+
+No todos los trabajos tienen el mismo peso. Los detectores de dos etapas, que abordan la RQ1 de la forma más directa (Sección~\ref{sec:two}), se analizan con más detalle. Entre ellos, Pandey y Mishra~\cite{pandey} es el más cercano, porque usa nuestro conjunto de datos, CIC-DDoS2019, y DeepDDoS~\cite{shi} es el más cercano en infraestructura, porque se ejecuta sobre Kafka y Spark. Siguen los detectores de streaming evaluados sobre CIC-DDoS2019~\cite{patil,ahmad}, que comparten nuestro conjunto de datos y procesan tráfico en plataformas de streaming (KS-DDoS en un clúster multinodo; Ahmad et al.\ no reportan su despliegue). Cada uno de los trabajos restantes aporta una pieza específica y se discute más brevemente. La Tabla~\ref{tab:comparison} compara los trabajos más cercanos.
+
+\subsection{Detección estadística}\label{sec:stat}
+Los detectores de este primer grupo no aprenden de ejemplos: vigilan unas pocas estadísticas del tráfico y levantan una alarma cuando estas cambian bruscamente. Ganguly et al.~\cite{ganguly} se centran en la inundación SYN, un ataque en el que el atacante inicia muchas conexiones TCP y nunca las completa. La víctima destaca porque recibe conexiones a medio abrir desde un número muy grande de fuentes distintas.
+
+Contar esas fuentes para cada destino de una red grande es costoso: con 8 millones de pares fuente--destino, almacenarlos todos requiere cerca de 96~MB. Por ello los autores los estiman con un \emph{sketch}, un resumen compacto que entrega un valor aproximado, ocupa cerca de 2.3~MB (4.6~MB en la versión que rastrea continuamente los destinos principales) y procesa cada registro en 40--60~$\mu$s. El resumen también elimina cada conexión una vez que se completa. Un aumento de usuarios legítimos, cuyas conexiones sí se completan, no se acumula, por lo tanto, mientras que una inundación SYN sí.
+
+El trabajo muestra que un detector puede procesar cada registro con muy poca memoria, algo que todo filtro ligero en tiempo real necesita. Sus límites, sin embargo, son claros. Se evalúa con datos sintéticos y mide la exactitud de la estimación, no cuánto tarda la alarma. Está diseñado e ilustrado para la inundación SYN, aunque los autores sostienen que se extiende a otros ataques de fuente suplantada, e indica qué destino está bajo ataque pero no qué flujos son maliciosos. Separar los flujos de ataque de los legítimos requiere un clasificador.
+
+\subsection{Clasificadores de flujos}\label{sec:clf}
+Esta línea entrena modelos de aprendizaje automático que deciden, flujo por flujo, si el tráfico es un ataque o benigno. Sharafaldin et al.~\cite{sharafaldin} crearon CIC-DDoS2019 y evaluaron cuatro clasificadores clásicos para distinguir cada tipo de ataque. Los resultados fueron modestos (un F1 de 0.62 con random forest), y el costo ya era notorio: el random forest tardó más de 15~horas en entrenar y clasificar el conjunto de prueba. Los detectores binarios se acercan al 100\%, en CIC-DDoS2019~\cite{pandey} y en otros conjuntos de datos~\cite{awan}.
+
+Awan et al.~\cite{awan} comparan random forest y una red neuronal en scikit-learn y Spark ML sobre cerca de 0.9 millones de registros. El random forest supera el 99.9\% de exactitud en ambas bibliotecas (la red neuronal alcanza 99.05--99.96\%, según la tabla), y Spark es más rápido. El experimento, sin embargo, procesa los datos de una vez (por lotes, no como un flujo continuo), se ejecuta en una sola máquina e incluso reporta sus tiempos con unidades que no coinciden entre el texto y las tablas.
+
+Ninguno de los dos trabajos, sin embargo, mide lo que cuesta clasificar en un flujo continuo en vivo y de alto volumen. Medir y controlar ese costo es lo que lleva la detección a las plataformas de streaming.
+
+\subsection{Detección en plataformas de streaming}\label{sec:stream}
+Aquí la detección se ejecuta en sistemas como Kafka, Spark Streaming o Flink, que procesan el tráfico a medida que llega y pueden repartir el trabajo entre varias máquinas.
+
+Zhou et al.~\cite{zhou} miden cuánto tráfico pueden sostener Spark Streaming y Flink mientras calculan indicadores cada segundo. Para ello, reproducen tráfico grabado a una tasa fija y la aumentan hasta que el sistema se retrasa. Spark alcanza cerca de 3.2 millones de registros por segundo y Flink cerca de 360,000. El método nos es útil, pero tiene tres límites. Mide solo el cómputo de indicadores, no la clasificación. Su latencia excluye el tiempo de espera a que cierre cada ventana, de modo que la alarma real llega más tarde de lo reportado. Y reporta solo los ataques detectados, sin indicar cuánto tráfico legítimo se marca erróneamente.
+
+Yahyaoui et al.~\cite{yahyaoui} reportan la calidad y la velocidad de clasificación en la misma tabla, usando Kafka con Flink o Spark. Dos resultados nos son directamente útiles. Reducir los atributos de 115 a 6 hace los árboles de decisión unas diez veces más rápidos con casi la misma exactitud, aunque Naive Bayes pierde 7\%; y pasar a un portátil más rápido duplica el rendimiento. El número de atributos es, así, una palanca de costo, y el hardware debe fijarse y reportarse. Por otra parte, todo se ejecuta en un solo nodo, solo se reporta la exactitud, y la comparación Flink--Spark también mezcla distintos lenguajes y bibliotecas.
+
+Los dos trabajos siguientes son los más cercanos a nosotros en esta línea, porque usan nuestro conjunto de datos y procesan el tráfico como un flujo continuo. KS-DDoS~\cite{patil} clasifica cada flujo de CIC-DDoS2019 en nueve clases con Kafka Streams y alcanza cerca de 80\% de exactitud. Afirma escalar, pero lo argumenta con un cálculo teórico en lugar de medir velocidad, latencia o memoria. También almacena sus propias predicciones para reentrenar el modelo, de modo que un ataque mal clasificado puede terminar formando parte de él. Ahmad et al.~\cite{ahmad} combinan Kafka y Spark con varios modelos y alcanzan 95.2\% de exactitud con XGBoost. Su evaluación, sin embargo, no es confiable:
+\begin{itemize}
+\item Atribuyen un aumento de la exactitud de 92\% a 95\% a Kafka y Spark, aunque la infraestructura no cambia lo que predice un modelo.
+\item Su exactitud y precisión no coinciden con sus propias matrices de confusión; para la regresión logística, la matriz da 85.9\% de exactitud mientras que el texto reporta cerca de 74\%.
+\item Usan el puerto de destino como característica, lo que describe la configuración de captura y no el ataque.
+\end{itemize}
+
+Incluso el trabajo más reciente que revisamos (2026) se apoya en métricas de clasificación sin medir el costo. Y a lo largo de esta línea, todo el tráfico pasa por el clasificador: repartirlo entre más máquinas distribuye el costo pero no lo reduce. Reducirlo exige decidir qué tráfico no analizar, que es la idea detrás de la detección en dos etapas.
+
+\subsection{Detección en dos etapas: los trabajos más cercanos}\label{sec:two}
+En estos detectores, una primera etapa barata, habitualmente estadística, decide qué tráfico pasa a una segunda etapa más precisa y más costosa (Fig.~\ref{fig:twostage}). Esta es una forma directa de reducir el costo planteado por la RQ1, y la que estudiamos. Los cuatro trabajos difieren en dos decisiones: qué tráfico envía la primera etapa al clasificador, y cómo define lo que es normal.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.8mm]},
+  bx/.style={draw=black!70,rounded corners=2pt,align=center,inner sep=3pt,minimum height=0.95cm}]
+\node[bx,fill=black!6,text width=1.05cm] (t) {Todo el\\tráfico};
+\node[bx,fill=black!12,text width=1.65cm,right=0.45cm of t] (f) {\textbf{Etapa 1}\\estadístico barato\\(p.\,ej., entropía)};
+\node[bx,fill=black!70,text=white,text width=1.6cm,right=1.0cm of f] (c) {\textbf{Etapa 2}\\clasificador\\(costoso)};
+\node[bx,text width=0.8cm,right=0.35cm of c,minimum height=0.6cm] (a) {Alarma};
+\draw[->,line width=1.6pt,black!55] (t) -- (f);
+\draw[->,line width=0.8pt] (f) -- node[above,font=\scriptsize] {seleccionado} (c);
+\draw[->,line width=0.8pt] (c) -- (a);
+\draw[->,line width=0.8pt,black!55] (f.south) -- ++(0,-0.4) node[below,font=\scriptsize,align=center] {resto: no clasificado};
+\end{tikzpicture}
+\caption{Detector genérico de dos etapas. Los trabajos revisados difieren en qué tráfico selecciona la etapa~1 y en cómo define lo normal.}
+\label{fig:twostage}
+\end{figure}
+
+Idhammad et al.~\cite{idhammad} envían al clasificador solo lo que parece anormal. Cada 2~minutos miden la entropía de las direcciones y puertos de origen y destino, que indica qué tan disperso está el tráfico entre ellos. Solo las ventanas en las que esta medida sale de su rango normal pasan a un random forest, lo que evita analizar más de la mitad de los datos. Alcanzan 99.54\% de exactitud con 0.4\% de falsos positivos. El problema es que el rango normal es fijo: se calcula una vez a partir de las primeras seis horas del conjunto de datos, que se sabe que están libres de ataques, y nunca se actualiza.
+
+Banitalebi Dehkordi et al.~\cite{banitalebi} hacen adaptativo ese rango. El umbral es la media de los períodos previos más un número de desviaciones estándar, una forma simple, elegida por los autores por ser rápida de calcular en ventanas de tiempo pequeñas. Solo los períodos que lo cruzan llegan a los clasificadores, que logran 99.85\% de exactitud. Pero la media incluye todos los períodos pasados, también los de ataque, de modo que un ataque largo desplazaría gradualmente el umbral, un caso que los autores no evalúan. Además, los parámetros se ajustan para cada conjunto de datos hasta que se detecta todo ataque, lo que equivale a ajustar sobre los datos de evaluación, y todo se ejecuta en un portátil.
+
+DeepDDoS~\cite{shi} aplica la misma cascada sobre Kafka y Spark Streaming (no se reporta el tamaño del clúster), pero con dos redes neuronales. La primera observa las estadísticas de los últimos segundos y, solo cuando levanta una alarma, la segunda clasifica cada flujo a partir de sus primeros paquetes. Con ventanas de más de 5~s alcanza cerca de 0.99 de precisión y recall, con un retardo medio de 1.5~s. Para nosotros, su principal aporte es mostrar que la calidad mejora a medida que se acumula más evidencia. Los autores sostienen, sin medirlo, que esperar más paquetes retrasaría la alarma; este compromiso entre evidencia y retardo es exactamente lo que la RQ1 busca medir. Por otra parte, afirman que la cascada ahorra cómputo sin medirlo, evalúan cada etapa por separado, no reportan falsos positivos ni la FPR, y su retardo es tiempo de procesamiento de datos y no el tiempo desde que comenzó el ataque.
+
+Pandey y Mishra~\cite{pandey} es el trabajo más cercano, porque usa CIC-DDoS2019 y la entropía sobre ventanas, pero invierte el traspaso. Agrupan los flujos de 40,000 en 40,000 y declaran directamente como ataques las ventanas con entropía extrema, aquellas por debajo del primer cuartil o por encima del tercero; solo lo que parece legítimo pasa a un árbol de decisión. Sus umbrales tienen dos problemas. Se calculan con los datos de todo el día, información que un sistema en tiempo real no tiene. Y, por la forma en que están definidos, marcan cerca de la mitad de las ventanas como ataques: la primera etapa siempre acierta cuando marca algo, pero detecta solo la mitad de los ataques. Además, el árbol usa direcciones y puertos como características, y se entrena y evalúa con el mismo día. La primera respuesta llega a los 15.9~s, pero todo el proceso toma 105~s, más que el árbol solo (cerca de 33~s), los autores reconocen el tiempo total como una limitación, aunque no que supere al del árbol solo.
+
+\subsection{Modelado del tráfico normal}\label{sec:normal}
+Para detectar un ataque como una anomalía, primero hay que saber cómo luce lo normal. Sommer y Paxson~\cite{sommer} explican por qué esto es especialmente difícil en redes: el tráfico normal cambia mucho, cada falso positivo es costoso, y los datos de entrenamiento rara vez representan bien la red real. También recuerdan que los datos de entrenamiento libres de ataques son difíciles de encontrar y que un atacante puede enseñar gradualmente a un sistema a aceptar actividad maliciosa como benigna, lo que está estrechamente relacionado con el riesgo detrás de la RQ3. Cretu et al.~\cite{cretu} muestran que los ataques presentes en los datos de entrenamiento envenenan el modelo de lo normal y proponen un remedio: antes de que los datos entren al modelo de lo normal, varios modelos pequeños, cada uno entrenado con un segmento corto de los datos, votan si se puede confiar en ellos. Su método, sin embargo, supone que cada ataque ocupa poco tiempo dentro de los datos; cuando un ataque persiste, reconocen que esta votación local falla y recurren a comparar modelos de varias redes distintas.
+
+Con esta idea en mente, los cuatro detectores de dos etapas fallan de distintas maneras:
+\begin{itemize}
+\item Idhammad et al.\ fijan lo normal una sola vez, por lo que no pueden seguir el cambio legítimo.
+\item Banitalebi Dehkordi et al.\ promedian todo el pasado, por lo que un ataque largo entraría en lo normal (no evaluado por los autores).
+\item Pandey y Mishra usan los datos de todo el día, que no existen en tiempo real.
+\item DeepDDoS aprende lo normal una sola vez, fuera de línea, y depende de un administrador para corregir los errores.
+\end{itemize}
+KS-DDoS, aunque no es un detector de dos etapas, muestra el riesgo opuesto: si se reentrena con sus propias predicciones como se propone, los ataques que no detecta se almacenarían como benignos y podrían enseñarle qué es lo normal.
+
+\begin{strip}
+\begin{minipage}{\textwidth}
+\centering
+\captionof{table}{Comparación de los trabajos relacionados más cercanos}
+\label{tab:comparison}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{>{\raggedright}p{2.0cm}>{\raggedright}p{1.7cm}>{\raggedright}p{2.25cm}>{\raggedright}p{1.9cm}>{\raggedright}p{2.1cm}>{\raggedright}p{2.15cm}>{\raggedright}p{1.55cm}>{\raggedright\arraybackslash}p{2.45cm}}
+\toprule
+Work & Data & First stage & Reaches the classifier & Platform & Cost measured & FPR reported & Reference of normal \\
+\midrule
+\multicolumn{8}{l}{\textit{Two-stage detectors}}\\
+Idhammad et al.~\cite{idhammad} & CIDDS-001 & Entropy of IPs/ports, 2-min windows & Abnormal windows & Python, one PC & Running time & Yes (0.4\%) & Fixed, from an attack-free period \\
+Banitalebi Dehkordi et al.~\cite{banitalebi} & ISCX, CTU-13 & Entropy per period, static or dynamic threshold & Suspicious periods & SDN controller, laptop & --- & Yes & Mean $+\,C_d\sigma$ of the whole past \\
+DeepDDoS~\cite{shi} & CIC-IDS2017 & LSTM on recent statistics & Flows after an alarm & Kafka + Spark Streaming & Processing delay only & No & Learned offline; updated from admin-corrected labels \\
+Pandey \& Mishra~\cite{pandey} & CIC-DDoS2019 (subsampled) & Entropy, 40k-flow windows & Windows judged legitimate & Pandas, Colab & Response time & ROC only & Quartiles of the whole day \\
+\midrule
+\multicolumn{8}{l}{\textit{Streaming detectors without a filter}}\\
+Zhou et al.~\cite{zhou} & Own lab + simulated & None & All windows & Kafka + Spark Str./Flink, 5 nodes & Feature extraction only & No (TPR only) & --- \\
+Yahyaoui et al.~\cite{yahyaoui} & KDD99, N-BaIoT & None & All records & Kafka + Flink/Spark, 1 node & Classification throughput & No & --- \\
+KS-DDoS~\cite{patil} & CIC-DDoS2019 (re-extracted) & None & All flows & Kafka Streams & Theoretical analysis & No & Stores own predictions for retraining (not evaluated) \\
+Ahmad et al.~\cite{ahmad} & CIC-DDoS2019 & None & All flows & Kafka + Spark & --- & As specificity & --- \\
+\bottomrule
+\end{tabular}
+\par\vspace{3pt}
+{\scriptsize\raggedright \textit{Cost measured}: lo que cada trabajo reporta sobre el costo; estas medidas son de distinta naturaleza y no son comparables entre filas. \textit{As specificity}: el trabajo reporta $1-\mathit{FPR}$ en lugar de la FPR.\par}
+\end{minipage}
+\vspace{6pt}
+\end{strip}
+
+
+% =====================================================================

@@ -1,0 +1,12 @@
+{
+ "run_id": "p3_sweep_val_seeds-20261205T050443Z",
+ "wall_s": 195.6,
+ "filter_cost": {
+  "cpu_s_per_1e6": 0.123,
+  "source": "config (clean measurement)"
+ },
+ "c_clf": 3.137,
+ "n_rows": 2806,
+ "eval_t0": 45417.0,
+ "eval_t1": 62199.140675
+}

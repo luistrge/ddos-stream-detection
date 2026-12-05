@@ -1,0 +1,45 @@
+bootstrap: kafka:9092
+checkpoint_dir: /tmp/ckpt/bench_p5_rq2_benign_two_stage_w4_sat_r2-20261205T114805Z
+detector:
+  admit_max: 2.0
+  clip_c: 3.0
+  epoch: 60.0
+  hold_exit: 12
+  mode: two_stage
+  policy: protected
+  protect_on: alarm_hold
+  ref_init:
+    frozen_epochs: 0
+    mean:
+    - 10.520760783778945
+    - 1.5864292541455431
+    - 1.3005632633731727
+    - 3.160592123160848
+    - 10.14864990421769
+    - 2.4521680371732058
+    - 0.0006247327521320329
+    n_updates: 5
+    var:
+    - 0.056021517366614766
+    - 0.03745336953887261
+    - 0.09701593458951972
+    - 0.2561506032131021
+    - 3.0751337303352066
+    - 0.35348581852815064
+    - 4.0390649223388585e-06
+  score: zmax
+  theta: 1.5
+  w: 10.0
+  warmup_epochs: 5
+force_send_fraction: null
+lateness: 2.0
+max_offsets_per_trigger: 300000
+model: /app/models/p2_classifiers-20261204T235223Z/lgbm_full
+out_dir: /app/results/runs
+partitions: 8
+run_id: bench_p5_rq2_benign_two_stage_w4_sat_r2-20261205T114805Z
+schema: /app/results/runs/bench_p5_rq2_benign_two_stage_w4_sat_r2-20261205T114805Z/schema.json
+store_dir: /store/bench_p5_rq2_benign_two_stage_w4_sat_r2-20261205T114805Z
+topic: bench_1796471285_4_32000_2
+trigger_s: 1
+warmup: 8

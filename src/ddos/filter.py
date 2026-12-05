@@ -25,7 +25,7 @@ from .features import WINDOW_STATS
 from .reference import Reference
 
 MODES = ("two_stage", "classify_all", "filter_only", "inverted")
-SCORES = ("zmax", "rate_z", "cusum", "static")
+SCORES = ("zmax", "rate_z", "cusum", "static", "quartile")
 
 
 @dataclass
@@ -47,8 +47,15 @@ class DetectorConfig:
     hold_exit: int = 12  # alarm_hold: consecutive calm windows (score <= admit_max or theta, unflagged) to resume
     max_freeze_epochs: int = 30
     alarm_min: int = 3  # min flows labeled attack by the classifier for an alarm
+    alarm_frac: float = 0.0  # and min share of the window's records labeled attack (0 = absolute rule only)
     admit_max: float | None = None  # guard band: windows scoring above this are not admitted (None = theta)
     clip_c: float | None = None  # Huber clipping of admitted values (reference.Reference.clip_c)
+    ref_init: dict | None = None  # optional steady-state reference {mean, var, n_updates} (RQ2 bench warm start)
+    # causal quartile rule (Pandey & Mishra-style baseline): a window is extreme if its first statistic in
+    # `stats` lies outside [q_lo, q_hi] quantiles of the previous `quart_hist` windows
+    q_lo: float = 0.25
+    q_hi: float = 0.75
+    quart_hist: int = 360
 
     def __post_init__(self):
         assert self.mode in MODES, self.mode
@@ -81,7 +88,12 @@ class Detector:
         self.ref = Reference(dim=len(all_stats), alpha=cfg.alpha, var_floor=cfg.var_floor,
                              policy=cfg.policy, max_freeze_epochs=cfg.max_freeze_epochs, clip_c=cfg.clip_c)
         self.wpe = int(round(cfg.epoch / cfg.w))  # windows per epoch
+        if cfg.ref_init:
+            self.ref.mean = np.array(cfg.ref_init["mean"], dtype=float)
+            self.ref.var = np.array(cfg.ref_init["var"], dtype=float)
+            self.ref.n_updates = int(cfg.ref_init["n_updates"])
         self.cusum = 0.0
+        self._hist: list[float] = []
         self._last_decided: int | None = None
         self._last_closed: int | None = None
         self._pending: dict[int, tuple[bool, float, bool]] = {}
@@ -97,6 +109,19 @@ class Detector:
         c = self.cfg
         if c.score == "static":
             return float(np.expm1(x[0]))  # rate in flows/s
+        if c.score == "quartile":
+            v = float(x[self.idx[0]])
+            h = self._hist
+            if np.isnan(v):
+                return 0.0
+            ext = 0.0
+            if len(h) >= 30:
+                lo, hi = np.quantile(h, [c.q_lo, c.q_hi])
+                ext = 1.0 if (v < lo or v > hi) else 0.0
+            h.append(v)
+            if len(h) > c.quart_hist:
+                del h[0]
+            return ext
         zall = self.ref.zscores(x)
         if c.score == "rate_z":
             return float(zall[0]) if not np.isnan(zall[0]) else 0.0
@@ -118,7 +143,8 @@ class Detector:
         self._last_decided = k
         warm = self.warm
         s = self.score(x_all)
-        flag = True if (not warm and self.cfg.score != "static") else bool(s > self.cfg.theta)
+        nonadaptive = self.cfg.score in ("static", "quartile")  # need no reference warm-up
+        flag = True if (not warm and not nonadaptive) else bool(s > self.cfg.theta)
         self._pending[k] = (flag, s, warm)  # fail-open during warm-up
         return flag
 
@@ -146,7 +172,10 @@ class Detector:
         if c.mode == "filter_only" or (c.mode == "inverted" and f):
             alarm, label_all = f, f
         else:
-            alarm, label_all = bool(sent and (n_pred_attack or 0) >= c.alarm_min), False
+            n_win = float(np.expm1(x_all[0]) * c.w)  # records in the window (x_all[0] = log1p(n / w))
+            npa = n_pred_attack or 0
+            alarm = bool(sent and npa >= c.alarm_min and npa >= c.alarm_frac * n_win - 1e-9)
+            label_all = False
         judged = f if c.protect_on == "flag" else alarm
         if c.protect_on == "alarm_hold":
             if alarm:

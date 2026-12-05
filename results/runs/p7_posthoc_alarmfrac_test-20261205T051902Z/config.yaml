@@ -1,0 +1,127 @@
+kind: sim_sweep
+frozen: true
+test_day: 03-11
+seed: 0
+seeds:
+- 0
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+- 8
+- 9
+- 10
+- 11
+- 12
+- 13
+- 14
+- 15
+- 16
+- 17
+- 18
+- 19
+day: 03-11
+train_day: 01-12
+preds: p6_classifier_final-20261205T002117Z/lgbm_full
+threshold: 0.5
+c_clf: 3.341
+c_filter: 0.123
+w: 10.0
+eval_t0: 34200.0
+episode_min_flows: 50
+scenarios:
+- real
+- '1:10'
+- '1:1'
+- '10:1'
+detectors:
+- name: classify_all_q0.05
+  mode: classify_all
+  policy: protected
+  alarm_frac: 0.05
+  thetas:
+  - 4.0
+- name: two_stage_D014_q0.05
+  mode: two_stage
+  score: zmax
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  alarm_frac: 0.05
+  thetas:
+  - 1.0
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+- name: two_stage_static_q0.05
+  mode: two_stage
+  score: static
+  policy: protected
+  alarm_frac: 0.05
+  thetas:
+  - 4.0
+- name: classify_all_q0.1
+  mode: classify_all
+  policy: protected
+  alarm_frac: 0.1
+  thetas:
+  - 4.0
+- name: two_stage_D014_q0.1
+  mode: two_stage
+  score: zmax
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  alarm_frac: 0.1
+  thetas:
+  - 1.0
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+- name: two_stage_static_q0.1
+  mode: two_stage
+  score: static
+  policy: protected
+  alarm_frac: 0.1
+  thetas:
+  - 4.0
+- name: classify_all_q0.2
+  mode: classify_all
+  policy: protected
+  alarm_frac: 0.2
+  thetas:
+  - 4.0
+- name: two_stage_D014_q0.2
+  mode: two_stage
+  score: zmax
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  alarm_frac: 0.2
+  thetas:
+  - 1.0
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+- name: two_stage_static_q0.2
+  mode: two_stage
+  score: static
+  policy: protected
+  alarm_frac: 0.2
+  thetas:
+  - 4.0

@@ -1,0 +1,13 @@
+\footnotesize
+\begin{tabular}{lrrrrrrrr}
+\toprule
+policy & step full & step 12 & step 2.5 & ramp 2.5 & pulse 2.5 & $f$ benign & rec. $\times$2 & rec. $\times$3 \\
+\midrule
+contaminated & 0.195 & 0.261 & 0.244 & 0.252 & 0.167 & 0.404 & 2 & 2 \\
+protected (flag) & 1.000 & 1.000 & 1.000 & 0.927 & 1.000 & 0.837 & 83 & 377 \\
+alarm + hold (ours) & 1.000 & 0.999 & 0.783 & 0.522 & 0.850 & 0.412 & 5 & 22 \\
+max-freeze & 0.936 & 0.449 & 0.304 & 0.265 & 0.496 & 0.404 & 2 & 20 \\
+sanitized & 1.000 & 0.998 & 0.087 & 0.091 & 0.376 & 0.269 & 2 & 2 \\
+static $\theta$ 4 & 1.000 & 0.999 & 0.453 & 0.252 & 0.465 & 0.220 & 5 & 26 \\
+\bottomrule
+\end{tabular}

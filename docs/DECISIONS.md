@@ -128,3 +128,42 @@ Format: **what** was decided · **alternatives discarded** · **why**.
 - Why: among non-freezing policies, the only one whose recall does not decay with attack duration at
   every tested intensity (RQ3 validation runs p4_rq3_val_final-20261205T001701Z); θ then chosen by the
   fixed RQ1 criterion. Price: at θ = 1.5 about 44% of benign-only windows are sent to the classifier.
+
+## D-015 RQ3 intensities on the test day (logged after audit 2)
+- What: keeps [1.0, 0.0015, 0.0003] for the 03-11 Syn flood, chosen to reproduce the validation intensities
+  (full; ≈12 rec/s; ≈2.5 rec/s) from the flood's rate (≈8.2k rec/s, computed from labels of the test day when the
+  config was written, before the RQ3 test run).
+- Why: same relative design as validation (D-014 runs). The choice uses the test day's label-based flood rate;
+  no detector parameter depends on it.
+
+## D-016 Test-day recall reported with a novelty breakdown
+- What: run p6_novelty_test (exact feature-vector match against the training day). 70.1% of 03-11 attack records
+  (99.5% of PortMap) have a training-day twin; novel-vector recall 0.9998 overall, 0.943 for PortMap (914 records).
+- Why: audit 2 finding 1; the PortMap claim of generalization was overstated.
+
+## D-017 Evaluation protocol after the methodology review (2026-12-05)
+- What: (1) episode detection requires a true alarm; t_a from the per-second flood onset; minor episodes (< 50
+  records) excluded; chance-detection baseline and three false-alarm rates reported. (2) 20 seeds for every
+  thinned/reused scenario; results as mean ± sd. (3) Selection criterion adds an FPR constraint (≤ classify-all +
+  0.1 pp) and is applied to seed means (src/ddos/analysis.py --seeds; results/tables/rq1_selection_seeds.csv).
+  (4) Fair baselines: static threshold (θ = 4 rec/s, selected by the same criterion), inverted hand-off with a
+  non-freezing reference (θ = 8 under the criterion), causal Pandey-style quartile rules (eliminated by the FPR
+  constraint). (5) RQ3 adds ramp and pulse attacks and the static baseline, 5 seeds; recovery with a 2-min window.
+  (6) The volume-relative alarm rule (alarm_frac) is evaluated only post hoc, separated from frozen results.
+- Result of re-running the selection on validation: D-014 (θ = 1.5) is selected again under both the old and the
+  corrected criterion, so the frozen design stands.
+- Why: METHOD_REVIEW B1–B3, M (uncertainty, false alarms, RQ3 realism).
+
+## D-018 RQ2 measured by saturation runs; O(1) Spark engine; cost model (2026-12-05)
+- What: (1) The Spark engine computes window statistics in one pass per record (driver-accumulated partial sums)
+  and writes records to a per-window store (Docker named volume) read back only for windows sent to the
+  classifier; classify-all is a single-pass job without store or filter. (2) mu is measured from a topic prefilled
+  with a density-matched stream (saturation runs: steady-state rate after 30 s until 90% processed), not by raising
+  the producer rate. (3) Real-time runs (8k, 16k rec/s, event-time pace) give the delay and the sustained test.
+  (4) Marginal Spark cost of classification from forced routing fractions f in {0, .25, .5, 1} (linear fit).
+  (5) Streams are DECLARED density scaling (k = lambda / rho0 replicas with jitter), warm-started reference.
+- Alternatives: raising the producer rate until Spark falls behind (the original plan, discussion Sec. V practice 3);
+  compressing event time (changes window statistics and the reference); a separate load-generator host (not available).
+- Why: the producer on the same host could not deliver more than ~14k rec/s (falls behind, bursts, late drops), far
+  below Spark's capacity (mu_sat >= 55k), so the ramp would measure the load generator; the first engine re-scanned
+  pending rows (cost grew with window size), which would have penalized the two-stage design unfairly.

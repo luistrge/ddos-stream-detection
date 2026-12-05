@@ -98,3 +98,57 @@ def test_late_dropped_counted(spark, data):
     late = first.head(10)  # flows of long-closed windows arriving again
     _, eng = _run_engine(spark, df, clf, cfg, [first, late, rest.head(500)])
     assert eng.late_dropped == 10
+
+
+@pytest.mark.parametrize("mode", ["classify_all", "filter_only"])
+@pytest.mark.parametrize("shuffled", [False, True])
+def test_equivalence_baseline_modes(spark, data, mode, shuffled):
+    """classify_only (fused single pass) and filter_only engine paths == simulator with the same detector mode."""
+    df, clf = data
+    cfg = DetectorConfig(w=W, epoch=60.0, mode=mode, policy="protected", protect_on="alarm_hold", admit_max=2.0,
+                         hold_exit=12, clip_c=3.0, warmup_epochs=2, theta=1.5)
+    ref = _sim(df, clf, cfg)
+    got, eng = _run_engine(spark, df, clf, cfg, _chunks(df, 6, seed=2, shuffle_span=1.0 if shuffled else 0.0))
+    assert eng.late_dropped == 0 and eng.store is None
+    assert got["k"].to_list() == ref["k"].to_list() and got["n"].to_list() == ref["n"].to_list()
+    for c in ("flag", "sent", "alarm", "label_all"):
+        assert got[c].to_list() == ref[c].to_list(), c
+    if mode == "classify_all":
+        assert got["sent"].all() and ref["alarm"].sum() > 0
+        assert got["npred"].to_list() == ref["npred"].to_list()
+    assert np.allclose(got["score"].to_numpy(), ref["score"].to_numpy(), rtol=1e-9, atol=1e-9)
+
+
+@pytest.mark.parametrize("f", [0.0, 0.25, 0.5, 1.0])
+def test_force_send_fraction(spark, data, f):
+    from streaming.engine import force_send
+    df, clf = data
+    cfg = DetectorConfig(w=W, epoch=60.0, mode="two_stage", policy="protected", warmup_epochs=2, theta=1.5)
+    got, eng = _run_engine(spark, df, clf, cfg, _chunks(df, 4, seed=3), force_send_fraction=f)
+    exp = [force_send(k, f) for k in got["k"].to_list()]
+    assert got["sent"].to_list() == exp
+    if f == 0.0:
+        assert not got["alarm"].any() and eng.log and all(r["rows_classified"] == 0 for r in eng.log)
+    if f == 1.0:
+        assert got["sent"].all()
+    assert abs(np.mean(exp) - f) < 0.2
+
+
+def test_store_cleaned_and_eos_counted(spark, data, tmp_path):
+    from pyspark.sql import functions as F
+
+    from streaming.engine import StreamEngine
+    df, clf = data
+    cfg = DetectorConfig(w=W, epoch=60.0, policy="protected", warmup_epochs=2)
+    eng = StreamEngine(spark, clf, cfg, store_dir=str(tmp_path / "store"))
+    ch = df.filter(pl.col("t") < 300).select(KEEP).to_pandas()
+    sdf = spark.createDataFrame(ch).withColumn("is_eos", F.lit(False))
+    eos = spark.createDataFrame(ch.head(2)).withColumn("is_eos", F.lit(True))
+    eng.process(sdf, batch_id=0, eos_target=2)
+    assert eng.eos_seen == 0 and any((tmp_path / "store").iterdir())  # open windows stay in the store
+    eng.process(eos.limit(1), batch_id=1, eos_target=2)
+    assert eng.eos_seen == 1 and eng.rows[-1]["k"] < 300 // W
+    eng.process(eos.limit(1), batch_id=2, eos_target=2)  # second EOS -> final flush
+    assert eng.eos_seen == 2 and eng.next_k == 300 // W
+    assert not any((tmp_path / "store").iterdir())  # every window closed -> store empty
+    assert {"ingest", "close"} <= set(eng.log[0]["stages"])

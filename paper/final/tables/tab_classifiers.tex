@@ -1,0 +1,13 @@
+\footnotesize
+\begin{tabular}{lrrrrr}
+\toprule
+model & CPU s/$10^6$ & val $R$ & val FPR (\%) & test $R$ & test FPR (\%) \\
+\midrule
+lgbm\_full & 3.14 & 0.926 & 0.02 & 1.000 & 2.96 \\
+lgbm\_small & 0.56 & 0.918 & 0.03 & -- & -- \\
+lgbm\_top8 & 0.49 & 0.923 & 0.03 & 1.000 & 3.45 \\
+lgbm\_no\_tcpfp & 2.89 & 0.927 & 0.08 & 1.000 & 1.59 \\
+tree\_d8 & 0.28 & 0.918 & 0.03 & -- & -- \\
+logreg & 8.11 & 0.917 & 0.11 & -- & -- \\
+\bottomrule
+\end{tabular}

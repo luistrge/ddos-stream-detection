@@ -1,0 +1,84 @@
+\begin{abstract}
+DDoS attacks mostly end within minutes, so they must be detected automatically and early, on traffic volumes where analyzing every flow with a machine-learning model is costly. We formulate early detection on a high-volume stream of flow records as a multi-objective problem in which delay, false positives, missed attacks and processing cost are traded off under throughput and memory constraints, and we study it with a two-stage detector that runs on Kafka and Spark Structured Streaming: a lightweight window filter sends only suspicious traffic to a LightGBM flow classifier, and the filter's reference of normal traffic is protected from what the detector judges to be an attack. On CIC-DDoS2019, trained on one day and tested on the other with frozen configurations and 20 replay seeds, analyzing less saves nothing at the dataset's real ratio, where nearly every record belongs to a flood. When the classifier transfers (validation on the training day), the filter cuts classification cost by 34\% at a 10:1 benign-to-attack mix with a 1.4\% relative loss of recall, where a calibrated static threshold saves almost nothing. On the testing day the classifier's false-positive rate rises from 0.02\% to 3\%; with an absolute alarm rule, the resulting false alarms keep the protected reference closed and remove the saving, which a volume-relative alarm rule restores in a post-hoc analysis at the price of missing floods of unseen types. For the reference of normal, admitting all recent traffic lets a flood in within minutes (per-flow recall 0.06--0.27 after four hours); excluding every suspicious window freezes the reference even without an attack; excluding only windows confirmed by the classifier, with a short hold after each alarm, keeps recall at 0.98--1.00 for high-intensity step, ramp and pulse attacks of 5 to 240 minutes, and at 0.78--0.87 at low intensity except for slow ramps (0.52). On Kafka and Spark on one laptop, the detector processed 61,051 records/s with one worker and 125,433 with four on benign-dominant traffic, and kept up at 8,000 records/s with a delay of 2.3--3.3~s per window; on this platform it did not process more records per second than classifying every record, because classification is only about 9\% of the per-record cost in Spark.
+\end{abstract}
+
+\begin{IEEEkeywords}
+DDoS detection, network flows, distributed stream processing, machine learning, concept drift
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}\label{sec:intro}
+A Distributed Denial-of-Service (DDoS) attack makes a service unavailable by flooding it with traffic from many sources~\cite{mirkovic}. The scale is large and growing: in the first half of 2026, Cloudflare alone mitigated 23.2 million network-layer attacks, 935 of them above 1~Tbps~\cite{cloudflare}, and an attack of 100~Gbps can already knock most unprotected data centers offline~\cite{cloudflare}.
+
+It is also a problem of time. 90.6\% of Cloudflare's network-layer attacks ended in under 10 minutes~\cite{cloudflare}, and the report states that there is no practical window for human intervention, because by the time an alert reaches an analyst the attack has already ended~\cite{cloudflare}. Detection must therefore be automatic and early. It must also be affordable: the traffic to be watched is large and, in real networks, mostly legitimate~\cite{ring}, and machine-learning classifiers need substantial resources at such volumes~\cite{pandey}.
+
+Among the works we review, detectors that separate attack from benign traffic report accuracy, precision, or F1-scores around 99\% or higher~\cite{awan,idhammad,banitalebi,shi,pandey}, although several of these evaluations are optimistic (Section~\ref{sec:related}). What these works do not measure is what that accuracy costs on a high-volume stream, and whether a detector can still trust its notion of normal traffic when that notion is learned from recent traffic that an attack has become part of~\cite{sommer}. Answering both tells an operator how much computation a deployment needs, where more computation stops paying off, and whether alarms remain reliable while an attack lasts.
+
+\emph{Contributions.} We design, implement and evaluate a two-stage detector on Kafka and Spark Structured Streaming, with one implementation of the detection logic shared by an offline causal simulator and the streaming job (verified decision by decision), and we answer three research questions on CIC-DDoS2019 with a train-on-one-day, test-on-the-other protocol:
+\begin{itemize}
+\item \emph{RQ1 (quality vs.\ cost).} We measure the full curve between classifying everything and using the filter alone, under four benign-to-attack ratios and 20 seeds, against a calibrated static threshold, the inverted hand-off and a causal quartile rule, and show that the saving of a filter-first design is bounded by the benign share of the traffic and, across days, by the classifier's false-positive rate; designs that label traffic without classifying it save only by producing false positives.
+\item \emph{RQ2 (scaling).} We measure the maximum processing rate, the delay added below it, the memory and the CPU cost of the detector on Kafka and Spark with 1, 2 and 4 workers, compare it with classifying every record, and show that on this platform the classifier is a small part of the cost per record, so the filter's saving of classification work does not become throughput.
+\item \emph{RQ3 (reference of normal).} We show that an adaptive reference absorbs a flood within minutes, that protecting it with the filter's own flag freezes it through truncation bias, and that protecting it with the two-stage decision plus a hold after each alarm keeps recall stable for step, ramp and pulse attacks of 5 to 240~minutes, with two limits: slow low-intensity ramps, and its dependence on the classifier's false positives.
+\end{itemize}
+Along the way we found that the CIC-DDoS2019 labels span whole file slices, so that the attacks listed as lasting hours are floods of about 9 and 28~minutes followed by hours of low-rate labeled traffic; we define episodes from the traffic accordingly (Section~\ref{sec:dataset}).
+
+The rest of the paper is organized as follows. Section~\ref{sec:problem} formulates the problem, Section~\ref{sec:dataset} describes the dataset and what we measured in it, Section~\ref{sec:related} reviews related work, and Section~\ref{sec:discussion} derives the open gaps. Section~\ref{sec:design} presents the design, Section~\ref{sec:eval} the evaluation, and Section~\ref{sec:conclusion} concludes.
+
+% =====================================================================
+\section{Problem Description}\label{sec:problem}
+
+\subsection{Setting and Task}
+\emph{Data.} A flow is the set of packets exchanged between two endpoints that share the same source and destination address and port and the same transport protocol. A flow exporter at the gateway in front of the protected services (CICFlowMeter-V3 in our dataset~\cite{cicpage,sharafaldin}) summarizes each flow into a record $x_i$ with a timestamp, its identifiers, and 77 statistical features, such as packet counts and lengths, inter-arrival times, TCP flag counts, and packet rates~\cite{sharafaldin}. A record becomes available when its flow ends, so we index it by its availability time $t_i$ (flow start plus flow duration). The records form an unbounded, time-ordered stream $S=\big((x_1,t_1),(x_2,t_2),\dots\big)$ that arrives at a rate of $\lambda(t)$ records per second, which varies over time. Each record has a label $y_i\in\{\text{benign},\text{attack}\}$ that is not available while the stream is processed: labels of past traffic can only be used offline, to train models and to evaluate them.
+
+\emph{Attack.} Legitimate traffic never stops. A volumetric attack occupies an unknown interval $[t_a,t_e]$, whose labeled span ranges from minutes to hours~\cite{cicpage}, although in our dataset the high-rate phase lasts at most about half an hour (Section~\ref{sec:floods}). During that interval, attack records arrive interleaved with legitimate ones and $\lambda(t)$ rises (Fig.~\ref{fig:setting}).
+
+\emph{Task.} The stream is processed online: each record is read once, in arrival order, and a decision taken at time $t$ may use only the records with $t_i\le t$. The detector must produce two outputs. The first is an alarm at a time $\tau\ge t_a$, as close as possible to $t_a$, which signals that an attack is under way. The second is a label $\hat{y}_i$ for every record, which identifies the attack flows so that they can be filtered while legitimate users keep being served.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.6mm]}]
+\fill[black!10] (2.0,0) rectangle (6.4,2.05);
+\draw[->,line width=0.6pt] (0,0) -- (8.1,0) node[below left,font=\scriptsize] {time};
+\draw[->,line width=0.6pt] (0,0) -- (0,2.25) node[above,font=\scriptsize] {$\lambda(t)$};
+\draw[line width=0.9pt] plot[smooth] coordinates {(0,0.55) (0.5,0.62) (1.0,0.5) (1.5,0.6) (2.0,0.57) (2.4,1.45) (2.9,1.75) (3.6,1.7) (4.4,1.82) (5.2,1.68) (6.0,1.76) (6.4,1.6) (6.7,0.62) (7.2,0.52) (7.8,0.58)};
+\node[font=\scriptsize] at (4.2,1.98) {attack under way};
+\node[font=\scriptsize,align=center] at (1.0,0.95) {legitimate\\traffic only};
+\draw[line width=0.6pt,dashed] (2.0,0) -- (2.0,2.05); \node[below] at (2.0,0) {$t_a$};
+\draw[line width=0.6pt,dashed] (6.4,0) -- (6.4,2.05); \node[below] at (6.4,0) {$t_e$};
+\draw[line width=0.9pt] (2.9,0) -- (2.9,0.25); \node[below] at (2.9,0) {$\tau$};
+\draw[decorate,decoration={brace,amplitude=3pt},line width=0.6pt] (2.0,0.3) -- (2.9,0.3) node[midway,above=3pt] {$D$};
+\end{tikzpicture}
+\caption{Illustration of the setting. The attack occupies an unknown interval $[t_a,t_e]$ during which the arrival rate $\lambda(t)$ rises; the alarm at $\tau$ should come as soon as possible, with detection delay $D=\tau-t_a$.}
+\label{fig:setting}
+\end{figure}
+
+\subsection{Formulation}
+Let $R$ be the recall and $\mathit{FPR}$ the false-positive rate of the labels $\hat{y}_i$ with respect to $y_i$, $D=\tau-t_a$ the detection delay, $\mu$ the sustained processing rate, and $M$ the memory used. Let $C$ be the processing cost, the CPU time the detector spends per record. For a two-stage detector, in which a filter of per-record cost $c_f$ sends a fraction $f$ of the records to a classifier of per-record cost $c_c$,
+\begin{equation}
+C = c_f + f\,c_c .
+\label{eq:cost}
+\end{equation}
+On fixed hardware that can spend $P$ CPU-seconds per second, the attainable throughput is at most $P/C$. The problem is
+\begin{equation}
+\begin{aligned}
+&\min_{\text{design},\,\theta}\ \big(D,\ \mathit{FPR},\ 1-R,\ C\big)\\
+&\ \text{s.t.}\ \ \mu \ge \lambda(t)\ \forall t,\quad \mu \le P/C,\quad M \le M_{\max},
+\end{aligned}
+\label{eq:problem}
+\end{equation}
+where $\theta$ denotes the parameters that set how much traffic the filter lets through. If $\mu$ falls below $\lambda(t)$, a backlog builds and every decision arrives late, so cost is what links detection quality to the throughput constraint. The $\mathit{FPR}$ must be very low because legitimate traffic is most of what a network carries, so even a small rate means many false alarms~\cite{sommer}. Memory must be bounded because the stream never ends. The objectives conflict: more evidence per decision lowers errors but delays the alarm, and sending more traffic to the classifier raises recall but also $C$. There is no single best detector, only trade-offs, and characterizing them is the core of the problem.
+
+\subsection{Difficulties}
+\emph{Peak load at the worst moment.} A flooding attack is itself a surge of $\lambda(t)$, so the heaviest load arrives exactly when the system must react fastest and has the least evidence.
+
+\emph{Moving normal.} Normal traffic changes with users, time, and demand~\cite{sommer}, and legitimate surges can resemble attacks~\cite{behal}, so no fixed description of normal holds.
+
+\emph{Contaminated normal.} With labels hidden, normal can only be learned from observed traffic, which in real networks may contain attacks that make the learned model miss later attacks~\cite{cretu}. The longer the attack, the larger its share of the traffic from which normal is learned.
+
+\subsection{Scope and Research Questions}
+We consider volumetric DDoS attacks seen through flow records, excluding payloads, application-layer attacks, mitigation, and the identification of the attack type (the labels are binary). Labels are used only offline, and recorded traffic replayed chronologically stands in for a live stream. In terms of~\eqref{eq:problem}, we ask:
+\begin{itemize}
+\item[RQ1] What is the trade-off between detection quality (recall, false-positive rate, delay) and processing cost $C$, and how far can $C$ be reduced before quality degrades?
+\item[RQ2] How do throughput, delay, and memory scale as $\lambda(t)$ grows?
+\item[RQ3] How reliable is a reference of normal traffic built from recent traffic when an attack is part of it, and how does this depend on attack duration?
+\end{itemize}

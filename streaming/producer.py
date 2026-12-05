@@ -54,8 +54,41 @@ def write_schema(df: pl.DataFrame, cols: list[str], path: Path):
     path.write_text(json.dumps({"columns": spec}))
 
 
+def _worker_prefill(args):
+    """Prefill: each process builds the messages of ITS partitions chunk by chunk (bounded memory, parallel encoding)."""
+    (j, procs, bootstrap, topic, n_part, path, n_rows, cols, counter, max_t, chunk) = args
+    import numpy as np
+    from kafka import KafkaProducer
+    pr = KafkaProducer(bootstrap_servers=bootstrap, linger_ms=20, batch_size=1 << 20, acks=1,
+                       buffer_memory=256 << 20, max_request_size=4 << 20)
+    errs = []
+    my_parts = [p for p in range(n_part) if p % procs == j]
+    sent = 0
+    lf = pl.scan_parquet(path)
+    for s in range(0, n_rows, chunk):
+        sub = lf.slice(s, chunk).collect()
+        part = (s + np.arange(sub.height)) % n_part
+        m = np.isin(part, my_parts)
+        if not m.any():
+            continue
+        msgs, _ = build_messages(sub.filter(pl.Series(m)), cols)
+        for msg, p in zip(msgs, part[m], strict=True):
+            pr.send(topic, value=msg, partition=int(p)).add_errback(errs.append)
+            sent += 1
+            if sent % 4096 == 0:
+                counter[j] = sent
+    for p in my_parts:
+        pr.send(topic, value=f"EOS,{max_t}".encode(), partition=p)
+    pr.flush()
+    counter[j] = sent
+    pr.close()
+    if errs:
+        raise RuntimeError(f"{len(errs)} send errors, first: {errs[0]!r}")
+    return sent
+
+
 def _worker(args):
-    (j, procs, bootstrap, topic, n_part, msgs, ts, mode, param, t0_stream, T0, counter, max_t) = args
+    (j, procs, bootstrap, topic, n_part, msgs, ts, mode, param, t0_stream, T0, counter, max_t, behind) = args
     from kafka import KafkaProducer
     pr = KafkaProducer(bootstrap_servers=bootstrap, linger_ms=20, batch_size=1 << 20, acks=1,
                        buffer_memory=256 << 20, max_request_size=4 << 20)
@@ -77,9 +110,11 @@ def _worker(args):
             d = tgt - time.time()
             if d > 0.002:
                 time.sleep(d)
+            elif -d > behind[j]:
+                behind[j] = -d  # seconds behind schedule (max)
         pr.send(topic, value=msgs[i], partition=p).add_errback(errs.append)
         sent += 1
-        if sent % 256 == 0:
+        if sent % 64 == 0:
             counter[j] = sent
     for p in my_parts:
         pr.send(topic, value=f"EOS,{max_t}".encode(), partition=p)
@@ -92,22 +127,37 @@ def _worker(args):
 
 
 def _run(args):
-    _worker(args)
+    _worker_prefill(args) if len(args) == 11 else _worker(args)
 
 
 def produce(df: pl.DataFrame, cols: list[str], topic: str, bootstrap: str = "localhost:9094", partitions: int = 4,
-            mode: str = "prefill", param: float = 1.0, procs: int = 1, log_path: Path | None = None) -> dict:
-    msgs, ts = build_messages(df, cols)
-    n = len(msgs)
+            mode: str = "prefill", param: float = 1.0, procs: int = 1, log_path: Path | None = None,
+            t_origin: float | None = None) -> dict:
+    """speedup mode: record i is sent at T0 + (t_i - t_origin) / param (t_origin defaults to the first t)."""
     T0 = time.time() + (0.0 if mode == "prefill" else 1.0)
     counter = mp.Array("q", procs, lock=False)
-    args = [(j, procs, bootstrap, topic, partitions, msgs, ts, mode, param, ts[0] if ts else 0.0, T0, counter,
-             max(ts) if ts else 0.0) for j in range(procs)]
-    ctx = mp.get_context("fork")
+    behind = mp.Array("d", procs, lock=False)
+    if mode == "prefill":
+        assert "y" not in cols and "label" not in cols
+        n = df.height
+        import tempfile
+        tmp = tempfile.mkdtemp(prefix="prefill_")
+        path = str(Path(tmp) / "stream.parquet")
+        df.select(["rid", "t", *cols]).write_parquet(path)
+        args = [(j, procs, bootstrap, topic, partitions, path, n, cols, counter,
+                 float(df["t"].max()) if n else 0.0, 200_000) for j in range(procs)]
+    else:
+        msgs, ts = build_messages(df, cols)
+        n = len(msgs)
+        args = [(j, procs, bootstrap, topic, partitions, msgs, ts, mode, param, (ts[0] if ts else 0.0) if t_origin is None else t_origin, T0, counter,
+                 max(ts) if ts else 0.0, behind) for j in range(procs)]
+    ctx = mp.get_context("spawn" if mode == "prefill" else "fork")  # polars thread pools deadlock after fork
     ps = [ctx.Process(target=_run, args=(x,)) for x in args]
     for q in ps:
         q.start()
     log = open(log_path, "w") if log_path else None
+    if log:
+        log.write(json.dumps({"wall": T0, "sent": 0, "rate": 0.0, "t0": True}) + "\n")
     prev, prev_t, peak = 0, time.time(), 0.0
     while any(q.is_alive() for q in ps):
         time.sleep(1.0)
@@ -121,14 +171,17 @@ def produce(df: pl.DataFrame, cols: list[str], topic: str, bootstrap: str = "loc
     for q in ps:
         q.join()
         assert q.exitcode == 0, "producer worker failed"
+    if mode == "prefill":
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
     total = sum(counter)
     end = time.time()
     if log:
         log.write(json.dumps({"wall": end, "sent": total, "rate": 0.0, "done": True}) + "\n")
         log.close()
     dur = end - T0
-    return {"total_sent": total, "n_records": n, "duration_s": dur, "mean_rate": total / max(dur, 1e-9),
-            "peak_rate_1s": peak, "procs": procs}
+    return {"t0": T0, "t_end": end, "total_sent": total, "n_records": n, "duration_s": dur, "mean_rate": total / max(dur, 1e-9),
+            "peak_rate_1s": peak, "procs": procs, "behind_max_s": max(behind) if procs else 0.0}
 
 
 def main():
@@ -141,6 +194,7 @@ def main():
     ap.add_argument("--schema-out", default="streaming/schema.json")
     ap.add_argument("--log", default=None)
     ap.add_argument("--procs", type=int, default=1)
+    ap.add_argument("--t-from", type=float, default=None, help="stream time sent at T0 (speedup mode)")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--speedup", type=float)
     g.add_argument("--rate", type=float)
@@ -154,7 +208,7 @@ def main():
     write_schema(df, cols, Path(a.schema_out))
     mode, param = ("speedup", a.speedup) if a.speedup else ("rate", a.rate) if a.rate else ("prefill", 1.0)
     r = produce(df, cols, a.topic, a.bootstrap, a.partitions, mode, param, a.procs,
-                Path(a.log) if a.log else None)
+                Path(a.log) if a.log else None, a.t_from)
     print(json.dumps(r))
 
 

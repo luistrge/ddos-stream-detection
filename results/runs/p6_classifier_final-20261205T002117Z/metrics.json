@@ -1,0 +1,475 @@
+{
+ "run_id": "p6_classifier_final-20261205T002117Z",
+ "wall_s": 76.2,
+ "features": [
+  "flow_duration",
+  "total_fwd_packets",
+  "total_backward_packets",
+  "total_length_of_fwd_packets",
+  "total_length_of_bwd_packets",
+  "fwd_packet_length_max",
+  "fwd_packet_length_min",
+  "fwd_packet_length_mean",
+  "fwd_packet_length_std",
+  "bwd_packet_length_max",
+  "bwd_packet_length_min",
+  "bwd_packet_length_mean",
+  "bwd_packet_length_std",
+  "flow_bytes_per_s",
+  "flow_packets_per_s",
+  "flow_iat_mean",
+  "flow_iat_std",
+  "flow_iat_max",
+  "flow_iat_min",
+  "fwd_iat_total",
+  "fwd_iat_mean",
+  "fwd_iat_std",
+  "fwd_iat_max",
+  "fwd_iat_min",
+  "bwd_iat_total",
+  "bwd_iat_mean",
+  "bwd_iat_std",
+  "bwd_iat_max",
+  "bwd_iat_min",
+  "fwd_psh_flags",
+  "fwd_header_length",
+  "bwd_header_length",
+  "fwd_packets_per_s",
+  "bwd_packets_per_s",
+  "min_packet_length",
+  "max_packet_length",
+  "packet_length_mean",
+  "packet_length_std",
+  "packet_length_variance",
+  "syn_flag_count",
+  "rst_flag_count",
+  "ack_flag_count",
+  "urg_flag_count",
+  "cwe_flag_count",
+  "down_per_up_ratio",
+  "average_packet_size",
+  "avg_fwd_segment_size",
+  "avg_bwd_segment_size",
+  "fwd_header_length_1",
+  "subflow_fwd_packets",
+  "subflow_fwd_bytes",
+  "subflow_bwd_packets",
+  "subflow_bwd_bytes",
+  "init_win_bytes_forward",
+  "init_win_bytes_backward",
+  "act_data_pkt_fwd",
+  "min_seg_size_forward",
+  "active_mean",
+  "active_std",
+  "active_max",
+  "active_min",
+  "idle_mean",
+  "idle_std",
+  "idle_max",
+  "idle_min"
+ ],
+ "constant_dropped": [
+  "bwd_psh_flags",
+  "fwd_urg_flags",
+  "bwd_urg_flags",
+  "fin_flag_count",
+  "psh_flag_count",
+  "ece_flag_count",
+  "fwd_avg_bytes_per_bulk",
+  "fwd_avg_packets_per_bulk",
+  "fwd_avg_bulk_rate",
+  "bwd_avg_bytes_per_bulk",
+  "bwd_avg_packets_per_bulk",
+  "bwd_avg_bulk_rate"
+ ],
+ "train_rows": 2257302,
+ "models": {
+  "lgbm_full": {
+   "features": [
+    "flow_duration",
+    "total_fwd_packets",
+    "total_backward_packets",
+    "total_length_of_fwd_packets",
+    "total_length_of_bwd_packets",
+    "fwd_packet_length_max",
+    "fwd_packet_length_min",
+    "fwd_packet_length_mean",
+    "fwd_packet_length_std",
+    "bwd_packet_length_max",
+    "bwd_packet_length_min",
+    "bwd_packet_length_mean",
+    "bwd_packet_length_std",
+    "flow_bytes_per_s",
+    "flow_packets_per_s",
+    "flow_iat_mean",
+    "flow_iat_std",
+    "flow_iat_max",
+    "flow_iat_min",
+    "fwd_iat_total",
+    "fwd_iat_mean",
+    "fwd_iat_std",
+    "fwd_iat_max",
+    "fwd_iat_min",
+    "bwd_iat_total",
+    "bwd_iat_mean",
+    "bwd_iat_std",
+    "bwd_iat_max",
+    "bwd_iat_min",
+    "fwd_psh_flags",
+    "fwd_header_length",
+    "bwd_header_length",
+    "fwd_packets_per_s",
+    "bwd_packets_per_s",
+    "min_packet_length",
+    "max_packet_length",
+    "packet_length_mean",
+    "packet_length_std",
+    "packet_length_variance",
+    "syn_flag_count",
+    "rst_flag_count",
+    "ack_flag_count",
+    "urg_flag_count",
+    "cwe_flag_count",
+    "down_per_up_ratio",
+    "average_packet_size",
+    "avg_fwd_segment_size",
+    "avg_bwd_segment_size",
+    "fwd_header_length_1",
+    "subflow_fwd_packets",
+    "subflow_fwd_bytes",
+    "subflow_bwd_packets",
+    "subflow_bwd_bytes",
+    "init_win_bytes_forward",
+    "init_win_bytes_backward",
+    "act_data_pkt_fwd",
+    "min_seg_size_forward",
+    "active_mean",
+    "active_std",
+    "active_max",
+    "active_min",
+    "idle_mean",
+    "idle_std",
+    "idle_max",
+    "idle_min"
+   ],
+   "cost": {
+    "cpu_s_per_1e6": 3.340649999999954,
+    "min": 3.3312500000000256,
+    "max": 3.5469100000000253,
+    "reps": 5,
+    "n": 200000
+   },
+   "model_path": "models/p6_classifier_final-20261205T002117Z/lgbm_full",
+   "top_gain": {
+    "fwd_packet_length_max": 0.30194351234696737,
+    "min_packet_length": 0.28045355186809534,
+    "init_win_bytes_forward": 0.06882682883962847,
+    "fwd_header_length": 0.06867641947393177,
+    "fwd_packet_length_min": 0.053147489082173476
+   },
+   "test": {
+    "n_attack": 19829165,
+    "n_benign": 52561,
+    "TP": 19827107,
+    "FP": 1558,
+    "R": 0.9998962134815057,
+    "FPR": 0.029641749586195087,
+    "balanced_acc": 0.9851272319476553,
+    "per_label": {
+     "BENIGN": {
+      "n": 52561,
+      "frac_pred_attack": 0.029641749586195087
+     },
+     "LDAP": {
+      "n": 1915122,
+      "frac_pred_attack": 0.9999587493642703
+     },
+     "MSSQL": {
+      "n": 5787453,
+      "frac_pred_attack": 0.9999604316441101
+     },
+     "NetBIOS": {
+      "n": 3657497,
+      "frac_pred_attack": 0.9999130552943721
+     },
+     "Portmap": {
+      "n": 186960,
+      "frac_pred_attack": 0.9997004706889174
+     },
+     "Syn": {
+      "n": 4413105,
+      "frac_pred_attack": 0.9997711361954905
+     },
+     "UDP": {
+      "n": 3867155,
+      "frac_pred_attack": 0.9999089770128169
+     },
+     "UDPLag": {
+      "n": 1873,
+      "frac_pred_attack": 0.9925253603844101
+     }
+    }
+   }
+  },
+  "lgbm_top8": {
+   "features": [
+    "min_packet_length",
+    "fwd_header_length",
+    "max_packet_length",
+    "init_win_bytes_forward",
+    "average_packet_size",
+    "ack_flag_count",
+    "fwd_packet_length_max",
+    "fwd_packet_length_std"
+   ],
+   "cost": {
+    "cpu_s_per_1e6": 0.48434499999999053,
+    "min": 0.4572899999999436,
+    "max": 0.5985700000000804,
+    "reps": 5,
+    "n": 200000
+   },
+   "model_path": "models/p6_classifier_final-20261205T002117Z/lgbm_top8",
+   "top_gain": {
+    "min_packet_length": 0.7072595681541204,
+    "init_win_bytes_forward": 0.285022119023132,
+    "max_packet_length": 0.0024537055885787266,
+    "average_packet_size": 0.0023058733663919367,
+    "fwd_header_length": 0.0017383001529663945
+   },
+   "test": {
+    "n_attack": 19829165,
+    "n_benign": 52561,
+    "TP": 19823084,
+    "FP": 1813,
+    "R": 0.9996933305058483,
+    "FPR": 0.03449325545556591,
+    "balanced_acc": 0.9826000375251411,
+    "per_label": {
+     "BENIGN": {
+      "n": 52561,
+      "frac_pred_attack": 0.03449325545556591
+     },
+     "LDAP": {
+      "n": 1915122,
+      "frac_pred_attack": 0.9998673713737297
+     },
+     "MSSQL": {
+      "n": 5787453,
+      "frac_pred_attack": 0.9999018566543867
+     },
+     "NetBIOS": {
+      "n": 3657497,
+      "frac_pred_attack": 0.9997167461791493
+     },
+     "Portmap": {
+      "n": 186960,
+      "frac_pred_attack": 0.997068891741549
+     },
+     "Syn": {
+      "n": 4413105,
+      "frac_pred_attack": 0.9992352323364162
+     },
+     "UDP": {
+      "n": 3867155,
+      "frac_pred_attack": 0.9999521612141226
+     },
+     "UDPLag": {
+      "n": 1873,
+      "frac_pred_attack": 0.9386011745862253
+     }
+    }
+   }
+  },
+  "lgbm_no_tcpfp": {
+   "features": [
+    "flow_duration",
+    "total_fwd_packets",
+    "total_backward_packets",
+    "total_length_of_fwd_packets",
+    "total_length_of_bwd_packets",
+    "fwd_packet_length_max",
+    "fwd_packet_length_min",
+    "fwd_packet_length_mean",
+    "fwd_packet_length_std",
+    "bwd_packet_length_max",
+    "bwd_packet_length_min",
+    "bwd_packet_length_mean",
+    "bwd_packet_length_std",
+    "flow_bytes_per_s",
+    "flow_packets_per_s",
+    "flow_iat_mean",
+    "flow_iat_std",
+    "flow_iat_max",
+    "flow_iat_min",
+    "fwd_iat_total",
+    "fwd_iat_mean",
+    "fwd_iat_std",
+    "fwd_iat_max",
+    "fwd_iat_min",
+    "bwd_iat_total",
+    "bwd_iat_mean",
+    "bwd_iat_std",
+    "bwd_iat_max",
+    "bwd_iat_min",
+    "fwd_psh_flags",
+    "fwd_packets_per_s",
+    "bwd_packets_per_s",
+    "min_packet_length",
+    "max_packet_length",
+    "packet_length_mean",
+    "packet_length_std",
+    "packet_length_variance",
+    "syn_flag_count",
+    "rst_flag_count",
+    "ack_flag_count",
+    "urg_flag_count",
+    "cwe_flag_count",
+    "down_per_up_ratio",
+    "average_packet_size",
+    "avg_fwd_segment_size",
+    "avg_bwd_segment_size",
+    "subflow_fwd_packets",
+    "subflow_fwd_bytes",
+    "subflow_bwd_packets",
+    "subflow_bwd_bytes",
+    "act_data_pkt_fwd",
+    "active_mean",
+    "active_std",
+    "active_max",
+    "active_min",
+    "idle_mean",
+    "idle_std",
+    "idle_max",
+    "idle_min"
+   ],
+   "cost": {
+    "cpu_s_per_1e6": 4.110074999999824,
+    "min": 4.082495000000108,
+    "max": 4.350689999999986,
+    "reps": 5,
+    "n": 200000
+   },
+   "model_path": "models/p6_classifier_final-20261205T002117Z/lgbm_no_tcpfp",
+   "top_gain": {
+    "fwd_packet_length_mean": 0.2692558828288655,
+    "max_packet_length": 0.1391533912705855,
+    "min_packet_length": 0.13820767491866895,
+    "fwd_packet_length_max": 0.07661263202783314,
+    "flow_packets_per_s": 0.06387664375559088
+   },
+   "test": {
+    "n_attack": 19829165,
+    "n_benign": 52561,
+    "TP": 19825683,
+    "FP": 835,
+    "R": 0.9998244000692919,
+    "FPR": 0.015886303533037802,
+    "balanced_acc": 0.9919690482681269,
+    "per_label": {
+     "BENIGN": {
+      "n": 52561,
+      "frac_pred_attack": 0.015886303533037802
+     },
+     "LDAP": {
+      "n": 1915122,
+      "frac_pred_attack": 0.9999456953656216
+     },
+     "MSSQL": {
+      "n": 5787453,
+      "frac_pred_attack": 0.9999358958077068
+     },
+     "NetBIOS": {
+      "n": 3657497,
+      "frac_pred_attack": 0.9997763497823785
+     },
+     "Portmap": {
+      "n": 186960,
+      "frac_pred_attack": 0.9995507060333761
+     },
+     "Syn": {
+      "n": 4413105,
+      "frac_pred_attack": 0.9995778482497018
+     },
+     "UDP": {
+      "n": 3867155,
+      "frac_pred_attack": 0.9999454379252966
+     },
+     "UDPLag": {
+      "n": 1873,
+      "frac_pred_attack": 0.9834490122797651
+     }
+    }
+   }
+  }
+ },
+ "t_split": 45417.0,
+ "final": true,
+ "gain_ranking": [
+  "min_packet_length",
+  "fwd_header_length",
+  "max_packet_length",
+  "init_win_bytes_forward",
+  "average_packet_size",
+  "ack_flag_count",
+  "fwd_packet_length_max",
+  "fwd_packet_length_std",
+  "flow_iat_mean",
+  "fwd_packet_length_min",
+  "total_fwd_packets",
+  "flow_bytes_per_s",
+  "flow_iat_min",
+  "fwd_packet_length_mean",
+  "packet_length_mean",
+  "flow_packets_per_s",
+  "min_seg_size_forward",
+  "flow_iat_std",
+  "total_length_of_fwd_packets",
+  "init_win_bytes_backward",
+  "urg_flag_count",
+  "packet_length_std",
+  "flow_duration",
+  "total_backward_packets",
+  "fwd_packets_per_s",
+  "bwd_packets_per_s",
+  "bwd_header_length",
+  "bwd_iat_total",
+  "fwd_iat_mean",
+  "rst_flag_count",
+  "fwd_iat_std",
+  "fwd_iat_total",
+  "idle_mean",
+  "bwd_packet_length_mean",
+  "down_per_up_ratio",
+  "act_data_pkt_fwd",
+  "flow_iat_max",
+  "bwd_packet_length_min",
+  "bwd_iat_mean",
+  "total_length_of_bwd_packets",
+  "fwd_iat_max",
+  "bwd_iat_std",
+  "cwe_flag_count",
+  "bwd_packet_length_max",
+  "active_mean",
+  "bwd_iat_min",
+  "bwd_packet_length_std",
+  "syn_flag_count",
+  "bwd_iat_max",
+  "fwd_iat_min",
+  "active_min",
+  "fwd_psh_flags",
+  "idle_std",
+  "active_max",
+  "active_std",
+  "subflow_bwd_packets",
+  "packet_length_variance",
+  "subflow_fwd_bytes",
+  "subflow_fwd_packets",
+  "fwd_header_length_1",
+  "avg_bwd_segment_size",
+  "avg_fwd_segment_size",
+  "idle_max",
+  "subflow_bwd_bytes",
+  "idle_min"
+ ]
+}

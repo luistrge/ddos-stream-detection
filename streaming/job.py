@@ -4,7 +4,7 @@
 
 YAML keys: run_id, topic, bootstrap, schema (path to the producer's schema JSON), model (Classifier path
 without suffix), partitions (EOS count that ends the stream), max_offsets_per_trigger, trigger_s, lateness,
-save_preds, out_dir (default results/runs), checkpoint_dir, detector: {DetectorConfig fields}.
+save_preds, store_dir (shared by driver and executors), force_send_fraction (test hook), out_dir (default results/runs), checkpoint_dir, detector: {DetectorConfig fields}.
 Labels are never read: the payload only carries rid, t and feature columns.
 """
 
@@ -48,6 +48,10 @@ def main():
              .config("spark.sql.execution.arrow.pyspark.enabled", "true")
              .config("spark.sql.execution.arrow.maxRecordsPerBatch", "20000").getOrCreate())
     spark.sparkContext.setLogLevel("WARN")
+    if c.get("warmup"):  # start executors / python workers before measurement; touches no records
+        from pyspark.sql.types import LongType, StructField, StructType
+        spark.range(0, 64).repartition(int(c["warmup"])).mapInPandas(
+            lambda it: it, StructType([StructField("id", LongType())])).count()
     wf = open(out / "windows.csv", "a", newline="")
     wr = csv.DictWriter(wf, WCOLS, extrasaction="ignore")
     if wf.tell() == 0:
@@ -58,7 +62,9 @@ def main():
         wf.flush()
 
     eng = StreamEngine(spark, clf, cfg, lateness=float(c.get("lateness", 2.0)), writer=writer,
-                       save_preds_dir=str(out / "preds") if c.get("save_preds") else None)
+                       save_preds_dir=str(out / "preds") if c.get("save_preds") else None,
+                       store_dir=c.get("store_dir", str(out / "store")),
+                       force_send_fraction=c.get("force_send_fraction"))
     logf = open(out / "batches.jsonl", "a")
     state = {"eos": 0, "done": False}
     n_parts = int(c.get("partitions", 4))
@@ -77,22 +83,19 @@ def main():
 
     def foreach(df, bid):
         t0 = time.time()
-        n_eos = df.filter("is_eos").count()
-        state["eos"] += n_eos
-        final = state["eos"] >= n_parts
-        data = df.filter(~F.col("is_eos")).drop("is_eos")
-        eng.process(data, final=final, batch_id=bid)
+        eng.process(df, batch_id=bid, eos_target=n_parts)  # EOS rows are counted inside the single batch job
         rec = eng.log[-1]
         rec["wall_s"] = time.time() - t0
-        rec["eos_seen"] = state["eos"]
+        rec["wall"] = time.time()  # end of batch (host-comparable epoch seconds; used by streaming/bench.py)
         logf.write(json.dumps(rec) + "\n")
         logf.flush()
-        if final:
+        if eng.eos_seen >= n_parts:
             state["done"] = True
 
     q = (parsed.writeStream.foreachBatch(foreach)
          .trigger(processingTime=f"{c.get('trigger_s', 1)} seconds")
          .option("checkpointLocation", c.get("checkpoint_dir", f"/tmp/ckpt/{run_id}_{int(time.time())}")).start())
+    (out / "ready").write_text(str(time.time()))
     while not state["done"] and q.isActive:
         q.awaitTermination(1)
     q.stop()

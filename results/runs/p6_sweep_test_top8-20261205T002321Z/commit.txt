@@ -1,0 +1,14 @@
+45f9632346d12c9d0a4514ed01b5f33180b3a7ca-dirty
+M Makefile
+ M docs/EXPERIMENTS.md
+ M streaming/job.py
+ M streaming/producer.py
+?? results/logs/
+?? results/runs/bench_p5_bench_smoke_w1_l2000_r1-20261205T001852Z/
+?? results/runs/bench_p5_bench_smoke_w1_l4000_r1-20261205T002002Z/
+?? results/runs/p6_sweep_test-20261205T002310Z/
+?? results/runs/p6_sweep_test_top8-20261205T002321Z/
+?? results/tables/bench_p5_bench_smoke.csv
+?? results/tables/bench_p5_bench_smoke_mu.csv
+?? streaming/bench.py
+?? tests/test_bench.py

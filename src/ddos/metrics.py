@@ -66,17 +66,21 @@ def evaluate(W: pl.DataFrame, ep: pl.DataFrame, w: float, t0: float, t1: float, 
     out["C"] = c_filter + out["f_sent"] * c_clf if n else float("nan")
 
     alarms = We.filter(pl.col("alarm"))["tau"].to_numpy()
+    # a TRUE alarm is one whose window contains attack flows labeled attack (METHOD_REVIEW B1): an episode is
+    # detected only by a true alarm inside [t_a, t_e + grace]
+    true_alarms = We.filter(pl.col("alarm") & (pl.col("la_A") > 0))["tau"].to_numpy()
     ep_all = ep.filter((pl.col("t_e") + grace > t0) & (pl.col("t_a") < t1))
     major = ep_all.filter(~pl.col("minor") & (pl.col("t_a") >= t0))
     rows = []
     for r in major.iter_rows(named=True):
-        hit = alarms[(alarms >= r["t_a"]) & (alarms <= r["t_e"] + grace)]
+        hit = true_alarms[(true_alarms >= r["t_a"]) & (true_alarms <= r["t_e"] + grace)]
         tau = float(hit.min()) if hit.size else None
         inw = We.filter((pl.col("tau") > r["t_a"]) & (pl.col("tau") <= r["t_e"] + w))
         a_ep = int(inw["A"].sum())
         rows.append({"label": r["label"], "t_a": r["t_a"], "t_e": r["t_e"], "dur_s": r["t_e"] - r["t_a"],
                      "n_flows": r["n_flows"], "detected": tau is not None,
                      "D": (tau - r["t_a"]) if tau is not None else None,
+                     "D_windows": ((tau - r["t_a"]) / w) if tau is not None else None,
                      "D_start": (tau - r["t_a_start"]) if tau is not None else None,
                      "R_flow_ep": float(inw["la_A"].sum() / a_ep) if a_ep else None})
     out["episodes"] = rows
@@ -85,6 +89,10 @@ def evaluate(W: pl.DataFrame, ep: pl.DataFrame, w: float, t0: float, t1: float, 
     Ds = np.array([r["D"] for r in det], dtype=float)
     out["D_median"] = float(np.median(Ds)) if Ds.size else float("nan")
     out["D_max"] = float(Ds.max()) if Ds.size else float("nan")
+    Dst = np.array([r["D_start"] for r in det], dtype=float)
+    out["D_start_median"] = float(np.median(Dst)) if Dst.size else float("nan")
+    Rep = np.array([r["R_flow_ep"] for r in rows if r["R_flow_ep"] is not None], dtype=float)
+    out["R_flow_ep_min"] = float(Rep.min()) if Rep.size else float("nan")
     out["n_episodes"] = len(rows)
 
     iv = _intervals(ep_all, grace)
@@ -108,6 +116,18 @@ def evaluate(W: pl.DataFrame, ep: pl.DataFrame, w: float, t0: float, t1: float, 
     out["false_alarms"] = false_alarms
     out["benign_hours"] = benign_h
     out["false_alarms_per_h"] = false_alarms / benign_h if benign_h > 0 else float("nan")
+    out["alarms_outside_episodes_per_h"] = out["alarms_outside_episodes"] / benign_h if benign_h > 0 else float("nan")
+    # alarms raised in windows that contain no attack-labeled record at all (pure benign evidence)
+    af_h = af.height * w / 3600.0
+    n_af_alarms = int(af["alarm"].sum()) if af.height else 0
+    out["alarms_attack_free_windows_per_h"] = n_af_alarms / af_h if af_h > 0 else float("nan")
+    # chance baseline: probability that alarms occurring at the attack-free rate hit each episode by chance
+    r_chance = out["alarms_attack_free_windows_per_h"]
+    if rows and np.isfinite(r_chance):
+        pc = [1 - np.exp(-r_chance * (e["dur_s"] + grace) / 3600.0) for e in rows]
+        out["P_detect_by_chance_mean"] = float(np.mean(pc))
+    else:
+        out["P_detect_by_chance_mean"] = float("nan")
     return out
 
 

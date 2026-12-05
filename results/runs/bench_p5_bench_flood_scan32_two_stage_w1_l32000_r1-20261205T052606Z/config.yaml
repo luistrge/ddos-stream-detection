@@ -1,0 +1,85 @@
+name: p5_bench_flood_scan32
+stream:
+  day: 01-12
+  t_from: 40020.0
+  t_to: 40620.0
+  scenario: real
+  match_density: true
+  jitter: 2.0
+  seed: 0
+detectors:
+- name: two_stage
+  w: 10.0
+  epoch: 60.0
+  mode: two_stage
+  score: zmax
+  theta: 1.5
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  warmup_epochs: 5
+- name: classify_only
+  w: 10.0
+  epoch: 60.0
+  mode: classify_all
+  score: zmax
+  theta: 1.5
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  warmup_epochs: 5
+model: models/p2_classifiers-20261204T235223Z/lgbm_full
+lateness: 2.0
+warm_start: true
+warm_s: 300
+workers:
+- 1
+rates:
+- 32000
+duration_s: 90
+repeats: 1
+cooldown_s: 15
+drain_s: 30
+kafka_partitions: 8
+max_offsets_per_trigger: 200000
+trigger_s: 1
+producer_procs: 4
+cgroup_sample_s: 1
+workers_now: 1
+rate_now: 32000.0
+repeat_now: 1
+detector_now:
+  w: 10.0
+  epoch: 60.0
+  mode: two_stage
+  score: zmax
+  theta: 1.5
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  warmup_epochs: 5
+  ref_init:
+    mean:
+    - 4.451596316532365
+    - 3.4973295475449233
+    - 0.18371270721658894
+    - 8.99834558254767
+    - 8.304074811433388
+    - 5.967178784425057
+    - 0.0013054145920611826
+    var:
+    - 0.095221990902426
+    - 0.45879656475035124
+    - 0.026933206457853135
+    - 0.8233015044267561
+    - 0.8792105276955724
+    - 0.14728923670497837
+    - 1.8385276052559932e-05
+    n_updates: 5
+    frozen_epochs: 0

@@ -1,0 +1,174 @@
+% =====================================================================
+\section{Evaluation}\label{sec:eval}
+
+\subsection{Setup}\label{sec:setup}
+\emph{Protocol.} All training and design choices use the training day, split in time at 12:36:57: models are fitted on the earlier part and every detector parameter is chosen on the later part (Section~\ref{sec:why}). The final classifiers are then refitted on the whole training day with the same hyper-parameters, and the frozen detector is run on the testing day. Every run is described by a configuration file with fixed seeds and stored with its code version, hardware description and metrics; runs that read the testing day are only allowed with a frozen configuration and are logged. An independent review of the methodology, carried out after a first round of results, led us to tighten the detection metrics, add fair baselines and repeat every randomized experiment with several seeds; all numbers below come from that second round, and the design selection was re-run under it and chose the same configuration.
+
+\emph{Replay scenarios.} The real ratio of the dataset is about 880 attack records per benign one on the training day and 377 on the testing day. To see how results depend on the benign share, we also replay each day at benign-to-attack ratios of 1:10, 1:1 and 10:1, by thinning the attack records at random (which keeps the shape of each flood) and, for 10:1, by reusing every benign record ten times with a random time shift of up to $\pm60$~s. Each of these scenarios is generated with 20 seeds, and we report the mean (and, for $f$, the standard deviation). Thinning changes the attack intensity together with the benign share, and the reuse is synthetic (Section~\ref{sec:threats}).
+
+\emph{Metrics.} Recall $R$ and $\mathit{FPR}$ are computed per flow. The onset of an episode is the first second in which its attack rate reaches 1,000 records per minute, and $t_a$ is the first attack record at or after it. An episode counts as detected only through a \emph{true} alarm, that is, an alarm between $t_a$ and 20~s after the episode's last record raised by a window in which attack records were labeled attack; $D$ is the time from $t_a$ to the end of that window, and $R_{ep}$ the fraction of episodes detected (episodes with fewer than 50 records in a thinned stream are not counted). Because a detector that alarms often can hit an episode by chance, we report the rate of alarms in windows without any attack record (FA/h, per hour of such windows) and the probability $P_{ch}$ that alarms at that rate would fall inside an episode by chance; $R_{ep}$ is evidence of detection only when $P_{ch}$ is small. $C$ follows~\eqref{eq:cost}, with $c_f$ and $c_c$ measured as single-thread CPU time per million records in the simulator ($c_f=0.12$; $c_c=3.14$ for the validation classifier and $3.34$ for the final one).
+
+\emph{Hardware and software.} One MacBook Air (Apple M5, 10 cores, 24~GB of memory, no fan), macOS, Docker Desktop limited to 10 CPUs and about 12~GB; Python 3.10, polars, LightGBM 4.5.0; Apache Kafka 3.9.1 in KRaft mode and Apache Spark 3.5.3 (standalone, two cores per worker), both from the official images.
+
+\emph{Baselines.} Besides the two extremes (classifying everything, and the filter alone), we compare with a static rate threshold (4 records/s, chosen by the same criterion as our threshold), the inverted hand-off of Pandey and Mishra~\cite{pandey} with a reference that does not freeze (all windows admitted; threshold chosen by the criterion), and a causal version of their quartile rule: a window is extreme, and labeled attack without classification, if its log-rate (or destination-address entropy) lies outside the interquartile range of the previous hour; only the remaining windows are classified.
+
+\subsection{Classifier Baselines}
+Table~\ref{tab:clf} compares six classifiers. On the training day's validation part all reach a per-flow recall of 0.917--0.927 with an FPR between 0.02\% and 0.11\%, and their inference cost spans a factor of~30. Recall is not higher because the attacks unseen in training are missed (Table~\ref{tab:unseen}): the best model labels only 9.5\% of the SYN records and 20.8\% of the UDP-lag records as attack, and 96\% of its split gain is on a single feature, the minimum packet length. On the testing day, where every attack type except PortMap was seen in training, recall is 1.000 but the FPR rises to 2.96\%, about 130 times its validation value: the benign traffic of one day is not a reliable model of the other's. Recall on the testing day is partly memorization: 70\% of its attack records have a feature vector that also occurs on the training day, including 99.5\% of the PortMap records. On the attack vectors never seen in training recall is still 0.9998, but on the 914 novel PortMap records it is 0.943. Dropping the TCP-stack features (initial window sizes, header lengths) halves the testing-day FPR (1.59\%), which suggests that part of the separation learned on the training day is specific to its hosts.
+
+\begin{table}[t]
+\caption{Classifiers: Cost and Quality per Flow}
+\label{tab:clf}
+\centering
+\setlength{\tabcolsep}{2.6pt}
+\input{tables/tab_classifiers.tex}
+\par\vspace{2pt}{\scriptsize\raggedright CPU s/$10^6$: single-thread inference time per million records. Val: training day after 12:36:57, models fitted before it. Test: testing day, models refitted on the whole training day.\par}
+\end{table}
+
+\begin{table}[t]
+\caption{Validation Recall on Attack Types Unseen in Training}
+\label{tab:unseen}
+\centering
+\input{tables/tab_unseen.tex}
+\end{table}
+
+\subsection{RQ1: Quality versus Cost}\label{sec:rq1}
+Fig.~\ref{fig:rq1} shows per-flow recall as a function of the fraction $f$ of records sent to the classifier, on the validation part of the training day (top) and on the testing day (bottom); Tables~\ref{tab:rq1val} and~\ref{tab:rq1test} give the operating points.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rq1_curves.pdf}
+\caption{RQ1: per-flow recall versus the fraction of records sent to the classifier, per replay ratio, on validation (top) and on the testing day (bottom); mean over 20 seeds with $\pm1$ standard deviation. Two-stage detector (threshold sweep; frozen $\theta=1.5$ marked), static rate threshold, inverted hand-off, causal quartile rule, filter alone and classifying everything.}
+\label{fig:rq1}
+\end{figure*}
+
+\begin{table*}[t]
+\caption{RQ1 on Validation (Training Day after the Split; 20 Seeds)}
+\label{tab:rq1val}
+\centering
+\input{tables/tab_rq1_val.tex}
+\par\vspace{2pt}{\scriptsize\raggedright $f$: fraction of records sent to the classifier ($\pm$ s.d. over seeds); $C$: CPU-seconds per million records, eq.~\eqref{eq:cost}; $R_{ep}$: fraction of flood episodes detected by a true alarm; $\tilde D$: median delay; FA/h: alarms per hour of attack-free windows; $P_{ch}$: probability of hitting an episode by chance at that alarm rate.\par}
+\end{table*}
+
+\begin{table*}[t]
+\caption{RQ1 on the Testing Day (Frozen Configurations; 20 Seeds)}
+\label{tab:rq1test}
+\centering
+\input{tables/tab_rq1_test.tex}
+\par\vspace{2pt}{\scriptsize\raggedright Columns as in Table~\ref{tab:rq1val}.\par}
+\end{table*}
+
+\emph{At the real ratio, analyzing less saves nothing.} Nearly every record belongs to a flood, so every two-stage detector that keeps detecting sends almost all records to the classifier (99.9\% or more on both days); the designs that label whole windows without a classifier are cheaper (the inverted hand-off sends 96\%, the quartile rule 12\%, the filter alone none), and they label 3.2\%, 73\% and 95\% of the testing day's benign records as attack, against 2.9\% for our detector.
+
+\emph{When the classifier transfers, filtering halves the work at a small loss.} On validation, where the classifier's FPR is 0.02\%, the two-stage detector at 10:1 sends 64\% of the records ($\pm4\%$ over seeds), lowering $C$ from 3.26 to 2.14 CPU-s per million records (34\%), with per-flow recall 0.913 instead of 0.926, every episode detected by a true alarm, 0.2 false alarms per hour of attack-free traffic, and a median delay of 19~s instead of 10~s. The static threshold, calibrated by the same criterion, sends 99\% at 10:1: a fixed rate cannot tell an attack from a busier benign day, while the adaptive reference can. At 1:1 both save similarly (85\% and 83\% sent), and the static threshold loses more recall (0.908) and doubles the delay (21~s).
+
+\emph{On the testing day, the classifier's false positives remove the saving.} With the frozen configuration the two-stage detector sends 91\% of the records at 1:1 but 98\% at 10:1, no better than the static threshold (Table~\ref{tab:rq1test}). The cause is the classifier's cross-day FPR of about 3\%: a window of benign records at the 10:1 volume contains enough records labeled attack to satisfy the alarm rule (at least three), so alarms fire in attack-free windows at 134 per hour, each alarm reopens the hold that protects the reference, and the frozen reference makes the filter flag nearly everything. The same false alarms make the episode recall uninformative: every detector, including classifying everything, detects all five episodes, but at that alarm rate an episode would be hit by chance with probability close to~1.
+
+\emph{Designs that label without classifying save only by producing false positives.} The causal quartile rule flags about half of the windows by construction, so its cost is low (0.53--1.52 CPU-s per million records on the testing day) but 52--73\% of the benign records are labeled attack, on both days. The inverted hand-off meets the quality constraints only at a threshold where it classifies almost everything ($\theta=8$, $f\ge0.96$). On our data this confirms Gap~1: the saving of the inverted hand-off depends on how much of the traffic is attack.
+
+\emph{Diagnosis (post hoc).} After seeing the testing day, we asked whether a volume-relative alarm rule would remove the problem: a window alarms only if at least a fraction $q$ of its records are labeled attack. This analysis is separate from the frozen evaluation. With $q=0.2$ (Table~\ref{tab:posthoc}, Fig.~\ref{fig:posthoc}), at 10:1 on the testing day the two-stage detector sends 62\% of the records at $\theta=1.5$ and 34\% at $\theta=2$, detects every episode with fewer than one false alarm per hour ($P_{ch}=0.10$--$0.13$), while the static threshold still sends 99\%. The rule has a cost that the validation data show: floods of attack types unseen in training, which the classifier labels attack too rarely to reach 20\% of a window, are no longer detected ($R_{ep}=0.67$ on validation at 10:1). How to set the alarm rule without knowing the deployment's FPR is open.
+
+\begin{table*}[t]
+\caption{Post-Hoc Analysis: Volume-Relative Alarm Rule (Not Part of the Frozen Evaluation)}
+\label{tab:posthoc}
+\centering
+\input{tables/tab_posthoc.tex}
+\par\vspace{2pt}{\scriptsize\raggedright $q$: minimum share of a window's records labeled attack for an alarm (frozen rule: none, only at least three records). Means over 20 seeds.\par}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_posthoc.pdf}
+\caption{Post hoc, testing day at 10:1: fraction sent versus alarms per hour of attack-free traffic for the two-stage detector under the frozen alarm rule and under volume-relative rules ($q=0.1, 0.2$).}
+\label{fig:posthoc}
+\end{figure}
+
+\emph{Other levers.} The classifier is the larger cost lever (Fig.~\ref{fig:rq1cost}): replacing the 200-tree model by a 50-tree model on its eight most informative features lowers $C$ when classifying everything from 3.46 to 0.61 CPU-s per million records (82\%) on the testing day, with recall 0.9997 and an FPR of 3.50\% instead of 3.01\%; the filter then adds little, because $c_f$ is no longer small relative to $c_c$. The window length trades evidence for delay (Fig.~\ref{fig:rq1window}, validation at 10:1): to keep per-flow recall at about 0.91, the detector had to send 73\%, 65\% and 64\% of the records with windows of 2, 5 and 10~s, with median delays of 13, 16 and 19~s: longer windows need less classification for the same recall but delay the alarm, and beyond 5~s they bought little. Adding address and port entropies to the filter reached the same recall (0.914) sending 57\% instead of 64\% of the records; we left them out because, with a handful of fixed attacker and victim addresses in this testbed, we cannot rule out that the gain comes from the testbed.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq1_cost.pdf}
+\caption{RQ1: per-flow recall versus cost $C$ on the testing day for the two-stage detector with the full and the cheaper (top-8 features) classifier (mean over 20 seeds).}
+\label{fig:rq1cost}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq1_window.pdf}
+\caption{Validation (training day, 10:1, 20 seeds): effect of the window length (left) and of adding address/port entropies to the filter (right).}
+\label{fig:rq1window}
+\end{figure}
+
+\subsection{RQ2: Scaling with the Input Rate}\label{sec:rq2}
+\emph{Experiment.} We run the frozen detector (with the validation classifier) and the classify-all job on Kafka and Spark with 1, 2 and 4 workers of two cores each, on two slices of the training day: a benign-dominant one (14:30--14:35: benign records and the low-rate tail labeled TFTP, of which the filter sends half to the classifier) and a flood (a DNS flood, 11:07--11:12, where it sends all of them). A slice has a fixed density of records per second of event time (1.75 and 8,534), so to offer a rate $\lambda$ we scale it to that density: each record is replicated (or, below one, kept with a probability) $k=\lambda/\rho_0$ times with a random time shift of up to 30~s (2~s for the flood), and the reference of normal is warm-started on the five minutes before the slice scaled in the same way. The benign-dominant stream is therefore five minutes of benign traffic copied thousands of times, which keeps window statistics realistic but not the diversity of records. The flood slice lies in the part of the training day on which the classifier was fitted, so from these runs we report only throughput, delay, memory and cost, never detection quality. Two kinds of runs answer different questions, and each condition is repeated three times. In \emph{saturation} runs, Kafka is first filled with five minutes of event time at 32,000 records/s (9.1--9.6 million records) and the job is started afterwards; $\mu_{sat}$ is the rate at which it processes this backlog in steady state, $C$ the CPU-seconds of all Spark containers per million records over the same interval, and $M$ the sum of their peak memory. In \emph{real-time} runs, a producer replays the stream in event time at 8,000 or 16,000 records/s for 300~s (240~s for the flood), and we measure the delay from the moment the last record of a window is sent to the moment its decision is taken, and whether the system keeps up (the backlog does not grow by more than 5\% of $\lambda$ per second and the delay does not grow). In every saturation run the per-window decisions of the Spark job were identical to those of the offline simulator on the same records.
+
+\begin{table*}[t]
+\caption{RQ2: Saturation Throughput, Cost and Memory on Kafka and Spark (One Laptop; 3 Repeats)}
+\label{tab:rq2}
+\centering
+\input{tables/tab_rq2.tex}
+\par\vspace{2pt}{\scriptsize\raggedright $\mu_{sat}$: records processed per second from a prefilled topic, median (min--max) over 3 repeats; speed-up relative to one worker; $C$: CPU-seconds of all Spark containers per million records (median); $M$: sum of the peak memory of the Spark containers; $f$: fraction of records classified. Streams are density-scaled replays (see text).\par}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq2.pdf}
+\caption{RQ2: saturation throughput (left) and CPU cost per million records (right) versus the number of Spark workers, for the two-stage detector and for classifying every record, on the benign-dominant and the flood slice (median and min--max over 3 repeats).}
+\label{fig:rq2}
+\end{figure}
+
+\emph{Throughput grows with the workers, sub-linearly.} With one worker the detector processes 61,051 records/s on the benign-dominant slice and 55,418 on the flood; with four, 125,433 and 113,859 (Table~\ref{tab:rq2}, Fig.~\ref{fig:rq2}). Four workers give 2.05 times the throughput of one, not four: the cost per record rises from 36--38 to 54--58 CPU-seconds per million records, because the workers, the driver and Kafka share the ten cores and the memory bandwidth of one machine. Memory grows with the number of workers, from 3.1--3.2~GiB with one worker to 8.6--9.2~GiB with four, for both jobs: it is the footprint of the Spark processes, not of the detector's state.
+
+\emph{Below saturation, the system adds about three seconds to a decision.} At an offered 8,000 records/s (7,576--7,991 delivered) all 24 real-time runs kept up, with 1, 2 and 4 workers and on both slices; the median delay per run was 2.3--3.3~s after the last record of a window was sent, of which 2~s is the lateness the watermark waits for (Section~\ref{sec:design}) and 0.3--1.3~s is processing; the 95th percentile never exceeded 3.5~s, no record arrived too late, and the decisions matched the simulator in every window. This delay adds to the detection delay $D$ measured in RQ1, which counts from the first attack record to the end of the alarming window. At 16,000 records/s the producer, which runs on the same machine, could not keep pace: it delivered 10,077--14,485 records/s, fell up to 155~s behind and then sent in bursts, so that 2.6\% of the records arrived after the watermark and were dropped (one of the 18 runs failed in the producer and is not counted). These runs measure the limits of the load generator rather than of the detector, which processed what it received at all three cluster sizes (the median $\mu_{sat}$ is at least 55,418 records/s), and we do not use them to locate the saturation point.
+
+\emph{On Spark, the filter does not raise throughput.} On the benign-dominant slice the two-stage detector classifies half of the records but processes 0.91--0.98 times as many records per second as classifying everything; on the flood, where it classifies all of them, 0.85--0.88 times. The reason is where the cost lies. Forcing the fraction of windows sent to the classifier to 0, 0.25, 0.5 and 1 on a benign stream (2 workers, about 13,500 records/s, 3 repeats each) gives a Spark cost of $C(f)=109.7\pm3.4+(10.5\pm5.8)\,f$ CPU-seconds per million records (least squares, 95\% intervals): classification is about 9\% of the cost at $f=1$, and the rest is reading records from Kafka, converting them between the JVM and Python, computing window statistics and scheduling micro-batches. The classifier's marginal cost in Spark (10.5) is higher than its single-thread cost in the simulator (3.14), but the per-record platform cost is far larger, so in this implementation filtering can save at most about 9\% of the CPU, and the per-window store that lets the classifier read only the flagged windows costs about as much (12--15\% lower throughput on the flood, where $f=1$). The saving measured in RQ1 is therefore a saving of classification work; it becomes a gain in throughput only to the extent that classification is a large share of the cost per record, for instance with a heavier classifier or a cheaper ingestion path.
+
+\subsection{RQ3: Reliability of the Reference of Normal}\label{sec:rq3}
+\emph{Experiment.} The longest real flood lasts 28~minutes (TFTP) and the testing-day SYN flood 9~minutes, so attack duration has to be varied synthetically. On the testing day we take the benign records of the whole day as background (repeated once to cover the experiment) and insert the SYN flood 45~minutes after the start, repeated back to back until it lasts 5 to 240~minutes. Because window statistics are sums, repeating the flood at window level is exact. We do this at full intensity (about 8,200 records/s) and thinned to about 12 and 2.5 records/s, that is, about 7 and 1.4 times the day's mean benign rate of 1.76 records/s, and with three time profiles: an abrupt start (step), a linear ramp from zero over the whole duration, and pulses of 5~minutes on and 5~off; ramps and pulses are obtained by expected-value thinning of the window aggregates, which preserves each window's means. Sixty minutes after the attack we insert the UDP flood as a probe of whether the reference was damaged. Separately, without attack, we raise the benign rate two- and three-fold as a legitimate change of the traffic level. Every condition is repeated with 5 seeds; the classifier and the detector are the frozen ones (the final classifier was trained on the training day's short SYN flood).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rq3_duration.pdf}
+\caption{RQ3 on the testing day: per-flow recall during the attack versus attack duration, for three time profiles (rows) and three intensities (columns), and six ways of maintaining the reference of normal (mean $\pm$ s.d. over 5 seeds).}
+\label{fig:rq3}
+\end{figure*}
+
+\begin{table*}[t]
+\caption{RQ3 on the Testing Day: Recall during a 240-Minute Attack, and Cost of Freezing}
+\label{tab:rq3}
+\centering
+\input{tables/tab_rq3_test.tex}
+\par\vspace{2pt}{\scriptsize\raggedright Per-flow recall during a 240-minute attack (mean over 5 seeds) by profile and intensity (records/s). $f$ benign: fraction of windows sent to the classifier on attack-free traffic. Rec.: median minutes until that fraction returns to its previous level after a legitimate two- or three-fold rise of the benign rate (2-minute rolling mean).\par}
+\end{table*}
+
+\emph{An adaptive reference absorbs the attack.} When every window is admitted, the reference follows the attack: at full intensity per-flow recall is 1.00 for a 5-minute step attack but 0.20 for 240 minutes, and after 240 minutes it is between 0.06 and 0.27 for every profile and intensity (Table~\ref{tab:rq3}); the probe an hour later is detected with recall 0.43--0.66 only. Fig.~\ref{fig:rq3time} shows the mechanism: recall collapses within the first minutes, when the attack's windows have shifted the mean and inflated the variance of the reference.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq3_time.pdf}
+\caption{RQ3: per-flow recall versus time since the start of a 240-minute step attack at full intensity (testing day).}
+\label{fig:rq3time}
+\end{figure}
+
+\emph{Protecting the reference with the filter's flag freezes it.} Excluding every flagged window keeps recall high in all conditions, but on attack-free traffic it sends 84\% of the windows to the classifier (Fig.~\ref{fig:rq3cost}), against 40\% for the adaptive reference, and after a legitimate three-fold rise it needs 377 minutes to return to its earlier level (83 after a two-fold rise). This is the risk anticipated in Section~\ref{sec:discussion}, and it appears even without any attack.
+
+\emph{Protection by the two-stage decision, with a hold, is the best compromise we found, with two limits.} Excluding only windows with a confirmed alarm, and keeping the reference closed for two calm minutes after each alarm, keeps recall at 0.98--1.00 at full intensity and at 12 records/s for every profile and duration, and at 0.78--0.87 for steps and pulses at 2.5 records/s, without decaying with duration; it adapts to a two-fold legitimate rise in 5 minutes and to a three-fold one in 22.5 minutes. Its first limit is a slow ramp at low intensity, which enters the reference before the first alarm (recall 0.52 at 2.5 records/s over 240 minutes). Its second is the dependence on the classifier: false alarms reopen the hold, which is what made it freeze at the 10:1 volume in RQ1. Cretu-style sanitization, which admits the records the classifier labels benign, adapts in 2 minutes but fails at 2.5 records/s (recall 0.09--0.38); we did not isolate why. Forcing re-admission after 30 frozen minutes lets long attacks in (recall 0.27--0.50 at 2.5 records/s after 240 minutes). The static threshold needs no reference and keeps recall at high intensity, but at 2.5 records/s it detects less than our detector (0.25--0.47), and after a three-fold rise it sends 77\% of the attack-free windows to the classifier for 26 minutes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq3_cost.pdf}
+\caption{RQ3: fraction of windows sent to the classifier on attack-free traffic before and one hour after a legitimate three-fold rise of the benign rate (testing day), with the median minutes needed to return to the earlier level.}
+\label{fig:rq3cost}
+\end{figure}
+
+\subsection{Threats to Validity}\label{sec:threats}
+\emph{Leakage and testbed artifacts.} Identifiers are excluded by an allow-list and a test, and two independent audits of the code found no identifier or label on the online path; the first found a split boundary 0.37~s too late, which we corrected and re-ran. Still, 45\% of the validation and 70\% of the testing-day attack records share an exact feature vector with a training record, the classifier relies on one feature, and the TCP-stack features behave as host fingerprints. The benign traffic comes from 25 scripted users, so any feature may separate this benign traffic from these attacks better than it would in a real network.
+
+\emph{Out-of-time evaluation and post-hoc analysis.} All choices were made on the training day and frozen before the detector touched the testing day; the testing day's label profile was inspected during data preparation, before the episode threshold was fixed. The metric changes and baselines added after the methodology review were defined without tuning on the testing day, and the re-run selection chose the frozen design again; the volume-relative alarm rule was studied only after seeing the testing day and is reported separately. One testing day cannot bound how models transfer: the about 130-fold change of the FPR between days is the largest effect we measured, and it drives the testing-day results.
+
+\emph{Synthetic replay.} The 1:10, 1:1 and 10:1 scenarios thin attack records, which weakens floods as well as changing the benign share, and at 10:1 reuse benign records ten times; the long attacks of RQ3 repeat a real flood, and ramps and pulses are expected-value thinnings of it. Absolute false-alarm counts at 10:1 come from reused records.
+
+\emph{Episodes and delay.} Delay is measured from the first record at the onset of a flood phase defined by a rate threshold, and records become available only when their flow ends, so delay measured from the start of the flows is longer; only five episodes exist on the testing day.
+
+\emph{Single machine.} RQ2 runs on one fanless laptop; more workers on one host measure parallelism, not a networked cluster, and absolute rates are hardware-specific. Kafka, the producer and Spark share the machine, so above about 14,000 records/s our producer, not the detector, set the offered rate; we therefore measure the maximum rate from a prefilled topic rather than by raising the producer's rate until the job falls behind. The streams are density-scaled copies of short slices, so the records are far less diverse than real traffic at those rates.
+
+\emph{Equivalence.} The simulator and the Spark job share the detection code and a test checks identical per-window decisions, including shuffled arrival within the lateness; records later than the lateness are dropped and counted only in Spark.

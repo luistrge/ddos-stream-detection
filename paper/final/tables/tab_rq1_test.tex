@@ -1,0 +1,34 @@
+\footnotesize
+\begin{tabular}{llrrrrrrrr}
+\toprule
+scenario & method & $f$ & $C$ & $R$ & FPR (\%) & $R_{ep}$ & $\tilde D$ (s) & FA/h & $P_{ch}$ \\
+\midrule
+real mix & classify-all & 1.000 & 3.46 & 1.000 & 3.01 & 1.000 & 4 & 17.8 & 0.945 \\
+ & two-stage (ours), $\theta{=}1.5$ & 1.000 & 3.46 & 1.000 & 2.93 & 1.000 & 4 & 17.8 & 0.945 \\
+ & static, $\theta{=}4$ & 0.999 & 3.46 & 1.000 & 2.36 & 1.000 & 4 & 12.7 & 0.877 \\
+ & inverted, $\theta{=}8$ & 0.962 & 3.34 & 1.000 & 3.20 & 1.000 & 4 & 18.3 & 0.949 \\
+ & quartile (rate, causal) & 0.122 & 0.53 & 1.000 & 72.58 & 1.000 & 4 & 242.0 & 1.000 \\
+ & filter-only, $\theta{=}1.5$ & 0.000 & 0.12 & 1.000 & 95.22 & 1.000 & 4 & 217.6 & 1.000 \\
+\midrule
+1:10 & classify-all & 1.000{\scriptsize$\pm$0.000} & 3.46 & 1.000 & 3.01 & 1.000 & 5 & 15.6 & 0.918 \\
+ & two-stage (ours), $\theta{=}1.5$ & 0.984{\scriptsize$\pm$0.001} & 3.41 & 0.999 & 2.53 & 1.000 & 6 & 12.2 & 0.862 \\
+ & static, $\theta{=}4$ & 0.974{\scriptsize$\pm$0.000} & 3.38 & 0.999 & 2.27 & 1.000 & 6 & 11.0 & 0.834 \\
+ & inverted, $\theta{=}8$ & 1.000{\scriptsize$\pm$0.000} & 3.46 & 1.000 & 3.01 & 1.000 & 5 & 15.9 & 0.922 \\
+ & quartile (rate, causal) & 0.134{\scriptsize$\pm$0.005} & 0.57 & 1.000 & 72.57 & 1.000 & 5 & 154.6 & 1.000 \\
+ & filter-only, $\theta{=}1.5$ & 0.000{\scriptsize$\pm$0.000} & 0.12 & 1.000 & 93.67 & 1.000 & 6 & 213.4 & 1.000 \\
+\midrule
+1:1 & classify-all & 1.000{\scriptsize$\pm$0.000} & 3.46 & 1.000 & 3.01 & 1.000 & 5 & 16.3 & 0.922 \\
+ & two-stage (ours), $\theta{=}1.5$ & 0.910{\scriptsize$\pm$0.001} & 3.16 & 0.999 & 2.52 & 1.000 & 7 & 12.7 & 0.866 \\
+ & static, $\theta{=}4$ & 0.860{\scriptsize$\pm$0.000} & 2.99 & 0.996 & 2.26 & 1.000 & 7 & 11.6 & 0.841 \\
+ & inverted, $\theta{=}8$ & 1.000{\scriptsize$\pm$0.000} & 3.46 & 1.000 & 3.01 & 1.000 & 5 & 16.5 & 0.925 \\
+ & quartile (rate, causal) & 0.199{\scriptsize$\pm$0.006} & 0.79 & 1.000 & 73.46 & 1.000 & 5 & 140.9 & 1.000 \\
+ & filter-only, $\theta{=}1.5$ & 0.000{\scriptsize$\pm$0.000} & 0.12 & 1.000 & 93.57 & 1.000 & 5 & 213.3 & 1.000 \\
+\midrule
+10:1 & classify-all & 1.000{\scriptsize$\pm$0.000} & 3.46 & 1.000 & 3.01 & 1.000 & 5 & 137.0 & 1.000 \\
+ & two-stage (ours), $\theta{=}1.5$ & 0.984{\scriptsize$\pm$0.025} & 3.41 & 1.000 & 2.98 & 1.000 & 5 & 134.3 & 1.000 \\
+ & static, $\theta{=}4$ & 0.989{\scriptsize$\pm$0.000} & 3.43 & 1.000 & 2.97 & 1.000 & 5 & 133.9 & 1.000 \\
+ & inverted, $\theta{=}8$ & 1.000{\scriptsize$\pm$0.000} & 3.46 & 1.000 & 3.01 & 1.000 & 5 & 137.3 & 1.000 \\
+ & quartile (rate, causal) & 0.418{\scriptsize$\pm$0.003} & 1.52 & 1.000 & 58.18 & 1.000 & 5 & 255.3 & 1.000 \\
+ & filter-only, $\theta{=}1.5$ & 0.000{\scriptsize$\pm$0.000} & 0.12 & 1.000 & 99.21 & 1.000 & 5 & 352.5 & 1.000 \\
+\bottomrule
+\end{tabular}

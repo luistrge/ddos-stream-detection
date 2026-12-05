@@ -91,25 +91,35 @@ def flood_intervals(df: pl.DataFrame, min_per_min: int = 1000, merge_gap_min: in
     tot = m.group_by("m").agg(pl.col("len").sum().alias("n")).filter(pl.col("n") >= min_per_min).sort("m")
     tot = tot.with_columns((pl.col("m").diff().fill_null(1) > merge_gap_min + 1).cast(pl.Int32).cum_sum().alias("run"))
     runs = tot.group_by("run").agg(pl.col("m").min().alias("m0"), pl.col("m").max().alias("m1")).sort("m0")
+    sec = (df.filter(pl.col("y") == 1).select((pl.col(t_col) // 1).cast(pl.Int64).alias("s"))
+           .group_by("s").len().filter(pl.col("len") >= min_per_min / 60.0).sort("s"))
     rows = []
     for r in runs.iter_rows(named=True):
         x = m.filter((pl.col("m") >= r["m0"]) & (pl.col("m") <= r["m1"])).group_by("label").agg(pl.col("len").sum())
         x = x.sort("len", descending=True)
+        lo, hi = float(r["m0"] * 60), float((r["m1"] + 1) * 60)
+        # onset: first second in [lo - 60, hi) whose attack rate reaches the same threshold per second
+        sx = sec.filter((pl.col("s") >= lo - 60) & (pl.col("s") < hi))
+        onset = float(sx["s"][0]) if sx.height else lo
         rows.append({"label": x["label"][0], "labels": ";".join(x["label"].to_list()),
-                     "lo": float(r["m0"] * 60), "hi": float((r["m1"] + 1) * 60)})
-    return pl.DataFrame(rows, schema={"label": pl.Utf8, "labels": pl.Utf8, "lo": pl.Float64, "hi": pl.Float64})
+                     "lo": lo, "hi": hi, "onset": onset})
+    return pl.DataFrame(rows, schema={"label": pl.Utf8, "labels": pl.Utf8, "lo": pl.Float64, "hi": pl.Float64,
+                                      "onset": pl.Float64})
 
 
-def episodes_in(df: pl.DataFrame, intervals: pl.DataFrame, t_col: str = "t") -> pl.DataFrame:
+def episodes_in(df: pl.DataFrame, intervals: pl.DataFrame, t_col: str = "t", min_flows: int = 50) -> pl.DataFrame:
     """Episodes of a (possibly scenario-thinned) stream restricted to given flood intervals:
-    t_a = first attack record inside [lo, hi), t_e = last one. Same schema as `episodes`."""
+    t_a = first attack record at or after the episode's onset second (the flood start measured on the real
+    day; METHOD_REVIEW B1), t_e = last attack record before hi. Episodes with fewer than `min_flows`
+    attack records in this stream are marked minor (excluded from episode metrics)."""
     rows = []
     a = df.filter(pl.col("y") == 1).select(t_col, "t_start")
     for r in intervals.iter_rows(named=True):
-        x = a.filter((pl.col(t_col) >= r["lo"]) & (pl.col(t_col) < r["hi"]))
+        on = r.get("onset", r["lo"]) if isinstance(r, dict) else r["lo"]
+        x = a.filter((pl.col(t_col) >= on) & (pl.col(t_col) < r["hi"]))
         if x.height:
             rows.append({"label": r["label"], "ep": len(rows), "t_a": float(x[t_col].min()),
                          "t_a_start": float(x["t_start"].min()), "t_e": float(x[t_col].max()),
-                         "n_flows": x.height, "minor": False})
+                         "n_flows": x.height, "minor": x.height < min_flows})
     return pl.DataFrame(rows, schema={"label": pl.Utf8, "ep": pl.Int64, "t_a": pl.Float64, "t_a_start": pl.Float64,
                                       "t_e": pl.Float64, "n_flows": pl.Int64, "minor": pl.Boolean})

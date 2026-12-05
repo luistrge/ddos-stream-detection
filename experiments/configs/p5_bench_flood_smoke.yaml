@@ -1,0 +1,22 @@
+# Smoke of the density-matched flood campaign: N=1, lambda 2000/8000, 90 s, 1 repeat.
+# (DECLARED synthetic load scaling: thinning k<=1 / jittered copies k>1, seeded from (seed, lambda)); replay at event-time
+# pace (speedup 1) so event time ~ wall time. D-014 detector.
+name: p5_bench_flood_smoke
+stream: {day: "01-12", t_from: 40020.0, t_to: 40620.0, scenario: real, match_density: true, jitter: 2.0, seed: 0}
+detectors:
+  - {name: two_stage, w: 10.0, epoch: 60.0, mode: two_stage, score: zmax, theta: 1.5, policy: protected, protect_on: alarm_hold, admit_max: 2.0, hold_exit: 12, clip_c: 3.0, warmup_epochs: 5}
+model: models/p2_classifiers-20261204T235223Z/lgbm_full   # split model
+lateness: 2.0
+warm_start: true        # reference warm-started from the offline simulator on [t_from-warm_s, t_from) (ref_init)
+warm_s: 300         # exactly 5 epochs (warmup_epochs 5)
+workers: [1]
+rates: [2000, 8000]
+duration_s: 90
+repeats: 1
+cooldown_s: 20
+drain_s: 30
+kafka_partitions: 8
+max_offsets_per_trigger: 200000
+trigger_s: 1
+producer_procs: 4
+cgroup_sample_s: 1
