@@ -1,0 +1,15 @@
+\footnotesize
+\begin{tabular}{lrrrrrrrrrrr}
+\toprule
+& \multicolumn{3}{c}{full ($\approx$8.2k rec/s)} & \multicolumn{3}{c}{$\approx$12 rec/s} & \multicolumn{3}{c}{$\approx$2.5 rec/s} & & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+policy & 5 & 30 & 240 & 5 & 30 & 240 & 5 & 30 & 240 & $f$ benign & recov. (min) \\
+\midrule
+contaminated & 1.000 & 0.267 & 0.195 & 0.705 & 0.130 & 0.288 & 0.471 & 0.230 & 0.211 & 0.404 & 10 \\
+protected (flag) & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 0.999 & 0.999 & 0.837 & never \\
+alarm & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 0.998 & 0.555 & 0.355 & 0.493 & 0.424 & 10 \\
+alarm + hold (ours) & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 0.999 & 0.819 & 0.872 & 0.809 & 0.412 & 80 \\
+max-freeze & 1.000 & 1.000 & 0.936 & 1.000 & 1.000 & 0.455 & 0.819 & 0.787 & 0.320 & 0.404 & 26 \\
+sanitized & 1.000 & 1.000 & 1.000 & 0.941 & 0.989 & 0.998 & 0.103 & 0.070 & 0.064 & 0.269 & 10 \\
+\bottomrule
+\end{tabular}

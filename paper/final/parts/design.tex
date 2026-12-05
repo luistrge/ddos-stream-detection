@@ -1,0 +1,51 @@
+% =====================================================================
+\section{Design}\label{sec:design}
+The detector follows the three principles derived in Section~\ref{sec:discussion}: a lightweight filter sends only suspicious traffic to a classifier, the detector runs on Kafka and Spark, and the reference of normal traffic is protected from what the detector judges to be an attack. Fig.~\ref{fig:arch} shows the architecture. All the detection logic is written once, as pure functions, and is driven both by an offline causal simulator (used to explore the design quickly) and by the Spark job (used to measure throughput, latency, memory and cost); a test checks, window by window, that both take the same decisions.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.7mm]},
+  bx/.style={draw=black!70,rounded corners=2pt,align=center,inner sep=3pt,minimum height=1.05cm},
+  lab/.style={font=\scriptsize,align=center}]
+\node[bx,fill=black!5,text width=1.55cm] (src) {Flow exporter\\(CICFlowMeter)\\replay};
+\node[bx,fill=black!12,text width=1.45cm,right=0.5cm of src] (k) {\textbf{Kafka}\\topic \texttt{flows}\\(no labels)};
+\node[bx,fill=black!6,text width=2.2cm,right=0.55cm of k] (agg) {\textbf{Window statistics}\\$w{=}10$~s, watermark\\log-rate + 6 means\\(executors)};
+\node[bx,fill=black!18,text width=2.2cm,right=0.55cm of agg] (flt) {\textbf{Filter}\\$\max_j z_j>\theta$ against\\reference $(m,s)$\\(driver)};
+\node[bx,fill=black!70,text=white,text width=2.0cm,right=0.75cm of flt] (clf) {\textbf{Classifier}\\LightGBM, per flow\\flagged windows only\\(executors)};
+\node[bx,text width=1.5cm,right=0.5cm of clf] (out) {Alarm $\tau$\\labels $\hat y_i$};
+\node[bx,fill=black!8,text width=4.4cm,below=0.55cm of flt,xshift=0.9cm] (ref) {\textbf{Reference of normal}: EWMA mean/variance per 60-s epoch, Huber-clipped; a window enters only if it raised no confirmed alarm and the detector is not in the hold that follows an alarm};
+\draw[->,line width=0.9pt] (src) -- (k);
+\draw[->,line width=0.9pt] (k) -- (agg);
+\draw[->,line width=0.9pt] (agg) -- (flt);
+\draw[->,line width=0.9pt] (flt) -- node[above,lab] {flagged} (clf);
+\draw[->,line width=0.9pt] (clf) -- (out);
+\draw[->,line width=0.6pt,black!60] (flt.north) -- ++(0,0.35) -| node[pos=0.25,above,lab] {not flagged: labeled benign, no classification} (out.north);
+\draw[->,line width=0.6pt,black!60] (clf.south) |- node[pos=0.7,below,lab] {alarm / hold} (ref.east);
+\draw[->,line width=0.6pt,black!60] (agg.south) |- node[pos=0.7,below,lab] {window vector} (ref.west);
+\draw[->,line width=0.6pt,black!60] (ref.north -| flt.south) -- (flt.south);
+\end{tikzpicture}
+\caption{Architecture of the two-stage detector on Kafka and Spark Structured Streaming. Window statistics and classification run on the executors; the filter and the reference, which are small and sequential, run on the driver. Labels never enter the online path.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Windows and Statistics}
+Records are grouped into tumbling windows of $w=10$~s of availability time. A window closes when the watermark (the largest $t_i$ seen minus a lateness of 2~s) passes its end; records arriving later are dropped and counted. For each window the detector computes a vector of seven statistics that use no identifier: the log of the record rate, $\log(1+n/w)$, and the window means of $\log(1+\cdot)$ of forward packets, backward packets, forward bytes, flow duration and average packet size, plus the share of flows with a SYN flag. These are sums over records, so they are computed in parallel on the executors and merged.
+
+\subsection{Filter}
+The reference of normal holds an exponentially weighted mean $m_j$ and variance $s_j^2$ of each statistic. The filter scores a window by $\max\big(z_{\text{rate}},\ \max_j |z_j|\big)$ with $z_j=(x_j-m_j)/\max(s_j,0.1)$, one-sided for the rate, and flags it if the score exceeds $\theta=1.5$. Flagged windows go to the classifier; the records of the other windows are labeled benign without further work. During the first five epochs, before the reference exists, every window is flagged (fail-open).
+
+\subsection{Classifier and Alarm}
+The classifier is a LightGBM model (200 trees, 63 leaves) on the 65 non-constant flow features, trained on the training day with all benign records and up to 200,000 records per attack label, with both classes weighted equally. A flagged window raises an alarm if the classifier labels at least three of its records as attack. The classifier runs on the executors, once per epoch for all the flagged windows of that epoch.
+
+\subsection{Reference of Normal and its Protection}
+The reference is updated once per 60-s epoch: $m\leftarrow (1-\alpha)m+\alpha\bar x$ with $\alpha=0.1$, and $s^2$ likewise, from the windows admitted during the epoch, whose values are first clipped to $m\pm 3s$. The admission rule is what RQ3 studies. Following Cretu et al.~\cite{cretu}, data judged to be an attack must not shape the model of normal, but the judgment we use is the outcome of both stages rather than the filter's flag: a window is excluded if it raised a confirmed alarm, and after an alarm the reference stays closed (\emph{hold}) until 12 consecutive windows (2~minutes) are calm, that is, unflagged and with a score of at most~2.
+
+\subsection{Why This Design}\label{sec:why}
+Every choice was made on the training day, on its last 4.7~hours (from 12:36:57, after a temporal split that leaves the SYN, TFTP and UDP-lag attacks unseen by the classifier), before the testing day was used. We compared, under four benign-to-attack ratios, filters based on the rate alone, on all seven statistics, on a CUSUM of the score, and on a static rate threshold, each with several reference policies and window lengths of 2, 5 and 10~s. For each candidate we picked the single threshold that minimizes the mean fraction of traffic sent to the classifier subject to two constraints in every ratio: the same episode recall as classifying all traffic, and at most 3\% relative loss of per-flow recall. The policy of the reference was chosen first, from the RQ3 experiments (Section~\ref{sec:rq3}), because the policies that perform best under this criterion did so by freezing:
+\begin{itemize}
+\item Excluding every flagged window freezes the reference even without an attack: the variance estimated from unflagged windows only is biased low, which flags more windows, which excludes more of them. On attack-free traffic this sent 86--88\% of the windows to the classifier, and after a legitimate rise of the traffic level the reference never recovered.
+\item Admitting everything lets an attack become normal within minutes.
+\item Excluding only windows with a confirmed alarm does not freeze, but at low intensity the attack windows that stay below the threshold enter the reference and drag it; the hold after each alarm stops this.
+\item A CUSUM with protection and a guard band froze (it sent all traffic for every threshold), and the static threshold needed to send 98\% of the traffic to meet the constraints.
+\end{itemize}
+Address and port entropies, used by Idhammad et al.~\cite{idhammad} and Pandey and Mishra~\cite{pandey}, improved the filter's recall at a given fraction sent on validation, but the attacker and victim address sets in this testbed are small and fixed, so we could not rule out that the gain comes from the testbed rather than from the attacks, and we left them out. The chosen configuration is the one described above; the selection script and its output table are versioned with the results.

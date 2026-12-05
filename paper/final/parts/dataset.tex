@@ -1,0 +1,31 @@
+% =====================================================================
+\section{Dataset}\label{sec:dataset}
+
+\subsection{Description}
+CIC-DDoS2019, from the Canadian Institute for Cybersecurity (UNB)~\cite{cicpage,sharafaldin}, combines benign traffic with DDoS attacks from real packet captures, recorded on two days: a training day (01-12) with 12 attack types and a testing day (03-11) with 7, one of them (PortMap) unseen in training~\cite{cicpage}. Benign traffic follows the profiles of 25 users over HTTP, HTTPS, FTP, SSH, and email~\cite{sharafaldin}. Flows were extracted with CICFlowMeter-V3 and are given as CSV files by attack type~\cite{cicpage,sharafaldin}. The training day has eight DrDoS reflection variants (DNS, LDAP, MSSQL, NetBIOS, NTP, SNMP, SSDP, UDP), plus SYN, TFTP, UDPLag, and a web DDoS with only 439 records. The dataset page lists most attacks as lasting 4--24 minutes, TFTP about 3~h~40~min and the testing-day SYN attack about 6~h~\cite{cicpage}; Section~\ref{sec:floods} shows what these durations correspond to in the flow records.
+
+\subsection{Data Volume and Integrity}
+We converted every CSV file to Parquet in bounded memory and merged each day into a single stream ordered by availability time. The 11 training-day files hold 50,063,112 records, 56,863 benign (0.11\%) and 50,006,249 attack, exactly the counts we reported earlier. The file sizes we reported earlier, however, do not match the CSV files: the training-day CSVs total 21,787,966~KB (Table~\ref{tab:data}), not 2,327,678~KB; we replace those sizes with the measured ones. The 7 testing-day files hold 20,364,525 records, of which 482,799 are exact duplicates across files (identical in every column except the per-file row index); after removing them the test stream has 19,881,726 records, 52,561 benign (0.26\%). No duplicate group carried conflicting labels.
+
+\begin{table}[t]
+\caption{Training-Day Files (Measured)}
+\label{tab:data}
+\centering
+\input{tables/tab_data.tex}
+\end{table}
+
+\subsection{Data Quality and Preprocessing}
+The files contain infinite values (in Flow Bytes/s and Flow Packets/s, when a flow lasts zero microseconds), constant columns, and extreme class imbalance. We keep every row, because a live stream contains them too, convert infinite values to missing ones, and drop the 12 columns that are constant in the fitting period. Identifiers are never model inputs: a model receives only the 77 statistical flow features through an allow-list, and addresses, ports, Flow ID, timestamp, protocol and the Inbound flag are excluded, because they describe the testbed and not the attack behavior (some related work keeps addresses and ports as features~\cite{pandey}). A test fails if any of them reaches a model.
+
+\subsection{Labels, Floods and Episodes}\label{sec:floods}
+Each attack label spans the whole time slice of its file, but the traffic of an attack is concentrated in a short flood (Fig.~\ref{fig:timeline}). The TFTP label spans 13:34--17:16 on the training day, yet 20,074,256 of its 20,082,580 records (99.96\%) fall in 28 minutes in which it exceeds 1,000 records per minute; the rest arrive at a median of 33 records per minute. The testing-day SYN label spans about 6~h, but 4,406,748 of its 4,413,105 records (99.86\%) fall in 9 minutes. The same holds for the short attacks: the DrDoS\_NTP label starts at 09:17, while its flood lasts from 10:36 to 10:49. We therefore define an attack episode as a maximal run of consecutive minutes with at least 1,000 attack records per minute (about ten times the median benign rate of 99.5 records per minute on the training day), and measure the detection delay from the first attack record of the episode. This yields 14 episodes on the training day and 5 on the testing day. Attack-labeled records outside episodes (0.04\% of the TFTP records, for instance) still count in per-flow recall, and we report their recall separately. Two labels never reach the threshold: web DDoS on the training day and UDPLag on the testing day (1,873 records), which are therefore evaluated only per flow.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_data_timeline.pdf}
+\caption{Records per minute (log scale) on both days: attack (all labels) and benign. Shaded: flood episodes ($\ge$1,000 attack records/min). Labels span whole file slices, but nearly all attack records fall in short floods.}
+\label{fig:timeline}
+\end{figure*}
+
+\subsection{Why CIC-DDoS2019}
+(i)~Flows carry timestamps, so they can be replayed chronologically as a stream, which the problem requires. (ii)~It covers 11 attack types, both reflection-based and exploitation-based~\cite{cicpage}. (iii)~Ring et al.\ propose 15 properties for judging an intrusion-detection dataset, among them labeling, volume, duration, class balance, and recording environment~\cite{ring}. CIC-DDoS2019 is labeled, large enough for a throughput study, and recorded from real packet captures, but it is not balanced. (iv)~Its separate training and testing days allow an out-of-time evaluation. (v)~It is public and used by the closest related work~\cite{pandey,patil,ahmad}, so results are comparable. Its main limit is the reverse of a real network: benign traffic is synthetic and scarce (about 880 attack records per benign one on the training day). Recall and FPR, computed within each class, are not distorted by this imbalance, but precision and the number of false alarms are, and a realistic benign share cannot be restored without reusing the 56,863 benign records. We therefore replay each day under four benign-to-attack ratios (Section~\ref{sec:setup}) and report precision and alarm counts per ratio.
