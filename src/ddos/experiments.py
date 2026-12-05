@@ -16,8 +16,8 @@ EXPERIMENTS_LOG = Path("docs/EXPERIMENTS.md")
 
 def data_fingerprint(day: str) -> dict:
     r = scan_day(day).select(pl.len().alias("n"), pl.col("rid").max().alias("rid_max"),
-                             pl.col("t").sum().alias("t_sum")).collect().row(0, named=True)
-    return {"n": int(r["n"]), "rid_max": int(r["rid_max"]), "t_sum": round(float(r["t_sum"]), 3)}
+                             (pl.col("t") * 1000).cast(pl.Int64).sum().alias("t_ms_sum")).collect().row(0, named=True)
+    return {"n": int(r["n"]), "rid_max": int(r["rid_max"]), "t_ms_sum": int(r["t_ms_sum"])}  # exact integer sum
 
 
 def log_test_access(run_id: str, what: str) -> None:
