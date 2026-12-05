@@ -180,3 +180,11 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   0.06–0.30 for ≥ 30 min; static θ 4 0.25–0.69 at 2.5 rec/s; ×3 legitimate shift: recovery 22.5 min (alarm+hold),
   26.2 min (static, f 0.22 → 0.77), 2 min (contaminated), never within the run for flag protection (376.7 min).
   Hypotheses: ramp contamination confirmed; D-014 robust except slow low-intensity ramps (partly refuted).
+
+- **[TEST-DAY ACCESS]** run `p7_posthoc_alarmfrac_test-20261205T051902Z`: sim_sweep on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
+- **p7_posthoc_alarmfrac_{val,test} — POST HOC [TEST-DAY ACCESS], 20 seeds.** Question (asked after seeing the test day):
+  is the test-day failure caused by the absolute alarm rule combined with the cross-day FPR? **Result (test, 10:1):**
+  with an alarm requiring ≥ 20% of the window's records labeled attack (q 0.2), two-stage θ 1.5 sends f 0.617 and θ 2
+  0.344 with R_episode 1.0 (true alarms), 0.87 and 0.65 attack-free-window alarms/h, chance probability 0.13 and 0.10;
+  static θ 4 sends 0.989. **Cost on validation:** q 0.2 lowers R_episode at 10:1 to 0.667 (floods of attack types unseen
+  by the validation classifier are labeled attack too rarely to reach 20%). Not part of the frozen evaluation.
