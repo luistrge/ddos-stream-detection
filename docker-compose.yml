@@ -1,0 +1,51 @@
+x-spark: &spark
+  build: {context: ., dockerfile: streaming/Dockerfile}
+  image: ddos-spark:3.5.3
+  volumes: ["./:/app"]
+  environment:
+    PYTHONPATH: /app/src:/app
+    PYSPARK_PYTHON: python3
+
+services:
+  kafka:
+    image: apache/kafka:3.9.1
+    mem_limit: 1.5g
+    ports: ["9094:9094"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xmx1g -Xms512m"
+
+  spark-master:
+    <<: *spark
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+    ports: ["8080:8080", "7077:7077"]
+    mem_limit: 1g
+
+  spark-worker:
+    <<: *spark
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    environment:
+      PYTHONPATH: /app/src:/app
+      PYSPARK_PYTHON: python3
+      SPARK_WORKER_CORES: 2
+      SPARK_WORKER_MEMORY: 1800m
+    depends_on: [spark-master]
+    mem_limit: 2.2g
+
+  spark-driver:
+    <<: *spark
+    command: sleep infinity
+    mem_limit: 2.5g
+    depends_on: [spark-master, kafka]

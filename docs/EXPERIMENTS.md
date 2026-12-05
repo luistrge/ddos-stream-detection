@@ -20,3 +20,22 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   validation floods; FPR on benign will be the differentiator (a few %); validation includes unseen Syn and
   TFTP, so some per-label recall may drop. Inference cost differs by ~10–100× between lgbm_full and
   tree/logreg. A near-100% result on everything will be checked for leakage first.
+- **Run:** `p2_classifiers-20261204T235223Z` (t_split 45417.0).
+- **Result (validation 01-12, t ≥ 45417):** cost CPU·s/10⁶ rec (single thread) / R / FPR:
+  lgbm_full 3.137 / 0.9261 / 0.000222; lgbm_small 0.557 / 0.9183 / 0.000317; lgbm_top8 0.486 / 0.9228 /
+  0.000286; lgbm_no_tcpfp 2.893 / 0.9266 / 0.000762; tree_d8 0.275 / 0.9182 / 0.000317; logreg 8.109 /
+  0.9170 / 0.001143. Per label (lgbm_full): SSDP 1.0, UDP 0.9999, TFTP 0.9931, WebDDoS 0.9909, **UDP-lag
+  0.2082, Syn 0.0949** (both unseen in training). On feature vectors unseen in training (55.1% of attack,
+  89.6% of benign validation rows): R 0.8659, FPR 0.0001. 96.3% of lgbm_full's gain is on
+  `min_packet_length`. Removing TCP fingerprints triples FPR (0.000222 → 0.000762).
+- **Decision:** hypothesis partly refuted: recall is not >0.99 (unseen Syn/UDP-lag are missed); FPR is the
+  differentiator as expected; cost spans 0.28–8.1 CPU·s/10⁶ (30×). Primary stage-2 classifier:
+  `lgbm_full` (best R and FPR); cheap alternative `lgbm_top8` (6.5× cheaper, −0.003 R). D-012.
+
+### p3_sweep_val — 2026-12-04
+- **Config:** experiments/configs/p3_sweep_val.yaml (01-12 validation, w = 5 s, 4 ratio scenarios).
+- **Hypothesis (before running):** H1. At the real ratio, f stays ≈ 1 for every threshold that keeps
+  R_episode = 1 (attack windows are almost all traffic), so C barely drops. At 10:1, f drops to roughly the
+  share of traffic inside floods while R_flow stays near classify-all; FPR falls with f. Filter-only has
+  the lowest C but a high FPR within flagged windows. The inverted hand-off sends ~everything at 10:1.
+  Static thresholds work at the real ratio but do not transfer across scenarios.
