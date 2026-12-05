@@ -7,7 +7,7 @@ CIC-DDoS2019, del Canadian Institute for Cybersecurity (UNB)~\cite{cicpage,shara
 \subsection{Volumen de datos e integridad}
 Convertimos cada archivo CSV a Parquet con memoria acotada y fusionamos cada día en un único flujo ordenado por tiempo de disponibilidad. Los 11 archivos del día de entrenamiento contienen 50,063,112 registros, 56,863 benignos (0.11\%) y 50,006,249 de ataque, exactamente los conteos que reportamos anteriormente. Los tamaños de archivo que reportamos anteriormente, sin embargo, no coinciden con los archivos CSV: los CSV del día de entrenamiento suman 21,787,966~KB (Tabla~\ref{tab:data}), y no 2,327,678~KB; reemplazamos esos tamaños por los medidos. Los 7 archivos del día de prueba contienen 20,364,525 registros, de los cuales 482,799 son duplicados exactos entre archivos (idénticos en todas las columnas salvo el índice de fila de cada archivo); tras eliminarlos, el flujo de prueba tiene 19,881,726 registros, 52,561 benignos (0.26\%). Ningún grupo de duplicados tenía etiquetas conflictivas.
 
-\begin{table}[t]
+\begin{table}[!tb]
 \caption{Archivos del día de entrenamiento (medidos)}
 \label{tab:data}
 \centering
@@ -20,7 +20,7 @@ Los archivos contienen valores infinitos (en Flow Bytes/s y Flow Packets/s, cuan
 \subsection{Etiquetas, inundaciones y episodios}\label{sec:floods}
 Cada etiqueta de ataque abarca todo el segmento de tiempo de su archivo, pero el tráfico de un ataque se concentra en una inundación corta (Fig.~\ref{fig:timeline}). La etiqueta TFTP abarca 13:34--17:16 en el día de entrenamiento, y sin embargo 20,074,256 de sus 20,082,580 registros (99.96\%) caen en 28 minutos en los que supera 1,000 registros por minuto; el resto llega con una mediana de 33 registros por minuto. La etiqueta SYN del día de prueba abarca cerca de 6~h, pero 4,406,748 de sus 4,413,105 registros (99.86\%) caen en 9 minutos. Lo mismo ocurre con los ataques cortos: la etiqueta DrDoS\_NTP comienza a las 09:17, mientras que su inundación dura de 10:36 a 10:49. Por ello definimos un episodio de ataque como una racha máxima de minutos consecutivos con al menos 1,000 registros de ataque por minuto (unas diez veces la tasa benigna mediana de 99.5 registros por minuto en el día de entrenamiento), y medimos el retardo de detección desde el primer registro de ataque del episodio. Esto arroja 14 episodios en el día de entrenamiento y 5 en el día de prueba. Los registros etiquetados como ataque fuera de los episodios (0.04\% de los registros TFTP, por ejemplo) siguen contando en el recall por flujo, y reportamos su recall por separado. Dos etiquetas nunca alcanzan el umbral: el DDoS web en el día de entrenamiento y UDPLag en el día de prueba (1,873 registros), que por tanto se evalúan solo por flujo.
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_data_timeline.pdf}
 \caption{Registros por minuto (escala logarítmica) en ambos días: ataque (todas las etiquetas) y benigno. Sombreado: episodios de inundación ($\ge$1,000 registros de ataque/min). Las etiquetas abarcan segmentos completos de archivo, pero casi todos los registros de ataque caen en inundaciones cortas.}

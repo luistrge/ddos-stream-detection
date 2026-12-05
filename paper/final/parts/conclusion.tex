@@ -1,4 +1,5 @@
 % =====================================================================
+\FloatBarrier
 \section{Conclusion}\label{sec:conclusion}
 We designed and evaluated a two-stage DDoS detector on Kafka and Spark Structured Streaming in which a window filter sends only suspicious traffic to a flow classifier and the reference of normal traffic is protected from what the detector judges to be an attack, with one implementation of the detection logic shared by a causal simulator and the streaming job. On CIC-DDoS2019, trained on one day and tested on the other with frozen configurations, the answers to our questions are the following.
 

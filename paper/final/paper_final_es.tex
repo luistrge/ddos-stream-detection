@@ -15,7 +15,25 @@
 \usepackage[hidelinks]{hyperref}
 \hyphenation{DDoS Kafka Spark}
 
+\usepackage{dblfloatfix}
+\usepackage{placeins}
+% float placement: let floats sit close to their first reference
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setcounter{dbltopnumber}{3}
 \raggedbottom
+% Spanish names for the fixed IEEEtran labels
+\renewcommand{\abstractname}{Resumen}
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+\renewcommand{\tablename}{Tabla}
+\renewcommand{\refname}{Referencias}
 \begin{document}
 
 \title{Detección temprana y adaptativa de ataques DDoS en flujos de red de alto volumen mediante procesamiento distribuido de flujos y aprendizaje automático}

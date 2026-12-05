@@ -34,7 +34,7 @@ El resto del artículo se organiza como sigue. La Sección~\ref{sec:problem} for
 
 \emph{Tarea.} El flujo se procesa en línea: cada registro se lee una vez, en orden de llegada, y una decisión tomada en el instante $t$ solo puede usar los registros con $t_i\le t$. El detector debe producir dos salidas. La primera es una alarma en un instante $\tau\ge t_a$, lo más cercano posible a $t_a$, que señala que hay un ataque en curso. La segunda es una etiqueta $\hat{y}_i$ para cada registro, que identifica los flujos de ataque para poder filtrarlos mientras se sigue atendiendo a los usuarios legítimos.
 
-\begin{figure}[t]
+\begin{figure}[!tb]
 \centering
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.6mm]}]
 \fill[black!10] (2.0,0) rectangle (6.4,2.05);
