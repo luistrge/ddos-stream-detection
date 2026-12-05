@@ -1,0 +1,62 @@
+kind: sim_sweep
+frozen: true
+test_day: 03-11
+seed: 0
+seeds:
+- 0
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+- 8
+- 9
+- 10
+- 11
+- 12
+- 13
+- 14
+- 15
+- 16
+- 17
+- 18
+- 19
+day: 03-11
+train_day: 01-12
+preds: p6_classifier_final-20261205T002117Z/lgbm_top8
+threshold: 0.5
+c_clf: 0.484
+c_filter: 0.123
+w: 10.0
+eval_t0: 34200.0
+episode_min_flows: 50
+scenarios:
+- real
+- '1:10'
+- '1:1'
+- '10:1'
+detectors:
+- name: classify_all
+  mode: classify_all
+  policy: protected
+  thetas:
+  - 4.0
+- name: two_stage_D014
+  mode: two_stage
+  score: zmax
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  thetas:
+  - 1.0
+  - 1.25
+  - 1.5
+  - 1.75
+  - 2
+  - 2.5
+  - 3
+  - 4

@@ -82,7 +82,21 @@ Fig.~\ref{fig:rq1} shows per-flow recall as a function of the fraction $f$ of re
 \label{fig:posthoc}
 \end{figure}
 
-RQ1-LEVERS-PLACEHOLDER
+\emph{Other levers.} The classifier is the larger cost lever (Fig.~\ref{fig:rq1cost}): replacing the 200-tree model by a 50-tree model on its eight most informative features lowers $C$ when classifying everything from 3.46 to 0.61 CPU-s per million records (82\%) on the testing day, with recall 0.9997 and an FPR of 3.50\% instead of 3.01\%; the filter then adds little, because $c_f$ is no longer small relative to $c_c$. The window length trades evidence for delay (Fig.~\ref{fig:rq1window}, validation at 10:1): to keep per-flow recall at about 0.91, the detector had to send 73\%, 65\% and 64\% of the records with windows of 2, 5 and 10~s, with median delays of 13, 16 and 19~s: longer windows need less classification for the same recall but delay the alarm, and beyond 5~s they bought little. Adding address and port entropies to the filter reached the same recall (0.914) sending 57\% instead of 64\% of the records; we left them out because, with a handful of fixed attacker and victim addresses in this testbed, we cannot rule out that the gain comes from the testbed.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq1_cost.pdf}
+\caption{RQ1: per-flow recall versus cost $C$ on the testing day for the two-stage detector with the full and the cheaper (top-8 features) classifier (mean over 20 seeds).}
+\label{fig:rq1cost}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq1_window.pdf}
+\caption{Validation (training day, 10:1, 20 seeds): effect of the window length (left) and of adding address/port entropies to the filter (right).}
+\label{fig:rq1window}
+\end{figure}
 
 \subsection{RQ2: Scaling with the Input Rate}\label{sec:rq2}
 RQ2-SECTION-PLACEHOLDER

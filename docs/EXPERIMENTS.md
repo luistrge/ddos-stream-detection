@@ -188,3 +188,9 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   0.344 with R_episode 1.0 (true alarms), 0.87 and 0.65 attack-free-window alarms/h, chance probability 0.13 and 0.10;
   static θ 4 sends 0.989. **Cost on validation:** q 0.2 lowers R_episode at 10:1 to 0.667 (floods of attack types unseen
   by the validation classifier are labeled attack too rarely to reach 20%). Not part of the frozen evaluation.
+
+- **[TEST-DAY ACCESS]** run `p6_sweep_test_top8_seeds-20261205T053253Z`: sim_sweep on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_top8
+- **Seeded ablations (validation 10:1, 20 seeds):** `p3_ablation_w2_seeds`, `p3_ablation_w5_seeds`, `p3_ablation_entropy_seeds`;
+  at R ≈ 0.91: f 0.73 / 0.65 / 0.64 and D 13 / 16 / 19 s for w = 2 / 5 / 10 s; + entropies: R 0.914 at f 0.568 (vs 0.642
+  without). **Cheap classifier [TEST-DAY ACCESS]** `p6_sweep_test_top8_seeds`: classify-all C 0.61 vs 3.46 (lgbm_full),
+  R 0.9997, FPR 3.50%.

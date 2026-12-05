@@ -1,0 +1,12 @@
+{
+ "run_id": "p3_ablation_w2_seeds-20261205T052439Z",
+ "wall_s": 244.2,
+ "filter_cost": {
+  "cpu_s_per_1e6": 0.123,
+  "source": "config (clean measurement)"
+ },
+ "c_clf": 3.137,
+ "n_rows": 549,
+ "eval_t0": 45417.0,
+ "eval_t1": 62199.140675
+}

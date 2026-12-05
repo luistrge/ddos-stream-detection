@@ -1,0 +1,21 @@
+# Smoke of the cost-model path: N=1, pure benign, forced f in {0.25, 1}, 60 s, 1 repeat.
+name: p5_bench_smoke_costmodel
+stream: {day: "01-12", t_from: 52200.0, t_to: 53100.0, scenario: real, match_density: true, jitter: 30.0, seed: 0, drop_attack: true}
+detectors:
+  - {name: f025, mode: two_stage, force_send_fraction: 0.25, w: 10.0, epoch: 60.0, score: zmax, theta: 1.5, policy: protected, protect_on: alarm_hold, admit_max: 2.0, hold_exit: 12, clip_c: 3.0, warmup_epochs: 5}
+  - {name: f1, mode: two_stage, force_send_fraction: 1.0, w: 10.0, epoch: 60.0, score: zmax, theta: 1.5, policy: protected, protect_on: alarm_hold, admit_max: 2.0, hold_exit: 12, clip_c: 3.0, warmup_epochs: 5}
+workers: [1]
+rates: [16000]
+duration_s: 60
+repeats: 1
+cooldown_s: 15
+drain_s: 30
+kafka_partitions: 8
+max_offsets_per_trigger: 200000
+trigger_s: 1
+producer_procs: 4
+cgroup_sample_s: 1
+model: models/p2_classifiers-20261204T235223Z/lgbm_full
+lateness: 2.0
+warm_start: true
+warm_s: 300
