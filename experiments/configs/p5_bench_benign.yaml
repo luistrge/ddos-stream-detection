@@ -11,8 +11,8 @@ lateness: 2.0
 warm_start: true        # reference warm-started from the offline simulator on [t_from-warm_s, t_from) (ref_init)
 warm_s: 600
 workers: [1, 2, 4]      # 2 cores per worker (fixed in docker-compose.yml)
-rates: [2500, 5000, 10000, 20000, 40000]
-duration_s: 60
+rates: [2000, 4000, 8000, 16000, 32000]
+duration_s: 90
 repeats: 3
 cooldown_s: 20
 drain_s: 30

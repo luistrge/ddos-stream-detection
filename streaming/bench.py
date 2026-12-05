@@ -348,19 +348,54 @@ def clock_offset() -> float:
     return c - (a + b) / 2
 
 
-_DRIVER = {}
-
-
 def _driver() -> str:
-    if "id" not in _DRIVER:
-        _DRIVER["id"] = dc("ps", "-q", "spark-driver").strip()
-    return _DRIVER["id"]
+    """Current spark-driver container id (resolved every time: containers may have been recreated)."""
+    cid = dc("ps", "-q", "spark-driver").strip()
+    if not cid:
+        raise RuntimeError("spark-driver container not running")
+    return cid
 
 
 # ----------------------------------------------------------------------------------------------- one run
-def run_one(cfg: dict, base: pl.DataFrame, meta: dict, N: int, lam: float, rep: int, cids: dict,
+def run_one(cfg: dict, base: pl.DataFrame, meta: dict, N: int, lam: float, rep: int, cids: dict | None = None,
             det: dict | None = None, ref_init: dict | None = None, ybase: np.ndarray | None = None,
             clf=None) -> dict:
+    """One run; on any failure the job, sampler, topic and replay file are cleaned up before re-raising."""
+    ctx: dict = {}
+    try:
+        return _run_one(cfg, base, meta, N, lam, rep, det, ref_init, ybase, clf, ctx)
+    except BaseException as e:
+        d = ctx.get("dir")
+        if d:
+            (d / "failure.txt").write_text(f"{type(e).__name__}: {e}\n")
+        if ctx.get("smp"):
+            ctx["smp"].stop()
+        try:
+            sh(["docker", "exec", _driver(), "pkill", "-f", "streaming/job.py"], check=False)
+            if ctx.get("topic"):
+                dc("exec", "-T", "kafka", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092",
+                   "--delete", "--topic", ctx["topic"], check=False)
+            shutdown_apps()
+        except Exception:
+            pass
+        if d:
+            (d / "replay.parquet").unlink(missing_ok=True)
+        raise
+
+
+def cluster_healthy(n: int) -> bool:
+    try:
+        j = json.loads(sh("curl -s localhost:8080/json/", check=False, timeout=10))
+        return (sum(w["state"] == "ALIVE" for w in j.get("workers", [])) == n and not j.get("activeapps")
+                and bool(_driver()) and bool(dc("ps", "-q", "kafka").strip()))
+    except Exception:
+        return False
+
+
+def _run_one(cfg, base, meta, N, lam, rep, det, ref_init, ybase, clf, ctx) -> dict:
+    if not cluster_healthy(N):
+        cluster_up(N, recreate=True)
+    cids = containers()  # resolved per run (never cached across cluster recreations)
     name = cfg["name"]
     det = det or {"name": "det", **cfg["detector"]}
     det_fields = {k: v for k, v in det.items() if k != "name"}
@@ -369,11 +404,13 @@ def run_one(cfg: dict, base: pl.DataFrame, meta: dict, N: int, lam: float, rep: 
     rcfg = {**cfg, "workers_now": N, "rate_now": lam, "repeat_now": rep, "detector_now": det_fields}
     run = Run(rcfg, f"bench_{name}_{det['name']}_w{N}_l{int(lam)}_r{rep}")
     d = run.dir
+    ctx["dir"] = d
     hw = json.loads((d / "hardware.json").read_text())
     hw.update(docker_info())
     hw["battery"] = battery()
     (d / "hardware.json").write_text(json.dumps(hw, indent=1))
     topic = f"bench_{int(time.time())}_{N}_{int(lam)}_{rep}"
+    ctx["topic"] = topic
     parts = int(cfg.get("kafka_partitions", 4))
     dur = float(cfg["duration_s"])
     n = int(lam * dur)
@@ -411,6 +448,7 @@ def run_one(cfg: dict, base: pl.DataFrame, meta: dict, N: int, lam: float, rep: 
             names[f"{g}#{i}"] = cid
     smp = Sampler(names, float(cfg.get("cgroup_sample_s", 1.0)))
     smp.start()
+    ctx["smp"] = smp
     procs = int(cfg.get("producer_procs") or max(1, min(4, int(-(-lam // 20000)) + 1)))
     env = {**os.environ, "PYTHONPATH": f"{ROOT / 'src'}:{ROOT}"}
     pr = subprocess.run([sys.executable, "-m", "streaming.producer", "--parquet", str(pq), "--model", cfg["model"],
@@ -420,7 +458,9 @@ def run_one(cfg: dict, base: pl.DataFrame, meta: dict, N: int, lam: float, rep: 
     (d / "producer.out").write_text(pr.stdout + pr.stderr)
     if pr.returncode:
         smp.stop()
-        raise RuntimeError(f"producer failed: {pr.stderr[-400:]}")
+        err = [x for x in pr.stderr.splitlines() if x.strip()]
+        first = next((x for x in err if "Error" in x and "Traceback" not in x), err[-1] if err else "")
+        raise RuntimeError(f"producer failed (see {d}/producer.out): {first[:300]}")
     pres = json.loads(pr.stdout.strip().splitlines()[-1])
     t_prod_end = time.time()
     # drain: wait for the job to finish by itself (EOS) up to drain_s, then kill
@@ -544,6 +584,10 @@ def main(argv=None):
     if "Battery Power" in bat:
         print("WARNING: on battery power; plug in for valid performance numbers", flush=True)
     os.chdir(ROOT)
+    try:  # a sleeping laptop freezes the Docker VM and kills runs: keep the system awake while we run
+        subprocess.Popen(["caffeinate", "-dims", "-w", str(os.getpid())])
+    except Exception:
+        pass
     clf = Classifier.load(ROOT / cfg["model"])  # fail early
     dets = cfg.get("detectors") or [{"name": "det", **cfg["detector"]}]
     warm = bool(cfg.get("warm_start", True))
@@ -570,17 +614,15 @@ def main(argv=None):
     try:
         for N in cfg["workers"]:
             cluster_up(N, recreate=True)
-            cids = containers()
             for rep in range(1, int(cfg["repeats"]) + 1):
                 for det in dets:
                     for lam in cfg["rates"]:
                         try:
-                            m = run_one(cfg, base, meta, N, float(lam), rep, cids, det, refs[det["name"]], ybase, clf)
+                            m = run_one(cfg, base, meta, N, float(lam), rep, None, det, refs[det["name"]], ybase, clf)
                         except Exception as e:
                             print(f"RUN FAILED {det['name']} N={N} lam={lam} rep={rep}: {e}", flush=True)
-                            sh(["docker", "exec", _driver(), "pkill", "-f", "streaming/job.py"], check=False)
-                            cluster_up(N, recreate=True)
-                            cids = containers()
+                            if not cluster_healthy(N):
+                                cluster_up(N, recreate=True)
                             continue
                         rows.append(m)
                         flat = [{k: (json.dumps(v) if isinstance(v, (dict, list)) else v) for k, v in r.items()}
