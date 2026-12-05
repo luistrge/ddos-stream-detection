@@ -1,0 +1,21 @@
+# Ablation (validation, 20 seeds): window w = 5 s, D-014 policy (hold_exit scaled to 2 min) (METHOD_REVIEW B1-B3): new episode metrics (true alarms, per-second
+# onset, min 50 records per episode), 20 seeds for the thinned/reused scenarios, fair baselines:
+# static threshold, inverted hand-off with a non-freezing (contaminated) reference, and causal quartile rules
+# (Pandey & Mishra-style, on log-rate and on destination-address entropy). Validation only (01-12 after t_split).
+kind: sim_sweep
+seed: 0
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+day: "01-12"
+train_day: "01-12"
+preds: p2_classifiers-20261204T235223Z/lgbm_full
+threshold: 0.5
+c_clf: 3.137
+c_filter: 0.123      # clean measurement, run p3_sweep_val-20261205T000315Z
+w: 5.0
+eval_t0: 45417.0
+episode_min_flows: 50
+scenarios: ["real", "1:10", "1:1", "10:1"]
+detectors:
+  - {name: classify_all, mode: classify_all, policy: protected, thetas: [4.0]}
+  - {name: two_stage_D014, mode: two_stage, score: zmax, policy: protected, protect_on: alarm_hold, admit_max: 2.0, hold_exit: 24, clip_c: 3.0,
+     thetas: [1.0, 1.25, 1.5, 1.75, 2, 2.5, 3, 4]}
