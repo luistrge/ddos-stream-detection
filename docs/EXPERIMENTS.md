@@ -123,3 +123,11 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   0.20–0.29. Freezing risk measured: with the cross-day classifier FPR, false alarms re-enter the hold and
   after a legitimate ×3 shift D-014 needs 80.3 min to return to its pre-shift level (×2: 22.5 min);
   sanitized 10 min but R 0.06–0.10 at ≈1×; flag-based never recovers within 2 h (×3).
+
+### p5_bench_flood / p5_bench_benign — 2026-12-05 (RQ2, plugged in)
+- **Config:** experiments/configs/p5_bench_{flood,benign}.yaml; D-014 detector (and classify-all on the benign
+  stream); workers 1/2/4 (2 cores each); rates 2.5k–40k rec/s; 60-s runs, 3 repeats, cool-down 20 s; reference
+  warm-started from the offline simulator on the 10-min prefix (ref_init).
+- **Hypothesis (before running):** H2. μ grows sub-linearly with workers (one host, Python UDF serialization);
+  on the flood stream f ≈ 1 so two-stage ≈ classify-all; on the benign-dominant stream two-stage sustains a higher
+  λ than classify-all; latency grows sharply once λ > μ; memory stays bounded.
