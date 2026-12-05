@@ -1,5 +1,6 @@
 # data and large artifacts
-data/
+data/*
+!data/README.md
 refs/*.pdf
 refs/**/*.pdf
 results/runs/**/predictions*

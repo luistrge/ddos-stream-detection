@@ -2,7 +2,7 @@
 \section{Diseño}\label{sec:design}
 El detector sigue los tres principios derivados en la Sección~\ref{sec:discussion}: un filtro ligero envía solo el tráfico sospechoso a un clasificador, el detector se ejecuta sobre Kafka y Spark, y la referencia de tráfico normal se protege de lo que el detector juzga como un ataque. La Fig.~\ref{fig:arch} muestra la arquitectura. Toda la lógica de detección se escribe una sola vez, como funciones puras, y la ejecutan tanto un simulador causal fuera de línea (usado para explorar el diseño rápidamente) como el trabajo de Spark (usado para medir rendimiento, latencia, memoria y costo); una prueba verifica, ventana por ventana, que ambos toman las mismas decisiones.
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.7mm]},
   bx/.style={draw=black!70,rounded corners=2pt,align=center,inner sep=3pt,minimum height=1.05cm},

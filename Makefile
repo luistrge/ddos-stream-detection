@@ -37,7 +37,9 @@ bench:           ## make bench CONFIG=experiments/configs/p5_bench_smoke.yaml (R
 figures:
 	$(PY) -m ddos.figures
 
-paper:
-	cd paper/final && tectonic -X compile paper_final.tex
-paper-es:
-	cd paper/final && tectonic -X compile paper_final_es.tex
+paper:           ## English paper (pdfLaTeX via latexmk; the layout was checked with this engine)
+	cd paper/final && latexmk -pdf -interaction=nonstopmode paper_final.tex
+paper-es:        ## Spanish version
+	cd paper/final && latexmk -pdf -interaction=nonstopmode paper_final_es.tex
+clean-aux:
+	cd paper/final && latexmk -c paper_final.tex paper_final_es.tex

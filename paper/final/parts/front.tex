@@ -34,7 +34,7 @@ The rest of the paper is organized as follows. Section~\ref{sec:problem} formula
 
 \emph{Task.} The stream is processed online: each record is read once, in arrival order, and a decision taken at time $t$ may use only the records with $t_i\le t$. The detector must produce two outputs. The first is an alarm at a time $\tau\ge t_a$, as close as possible to $t_a$, which signals that an attack is under way. The second is a label $\hat{y}_i$ for every record, which identifies the attack flows so that they can be filtered while legitimate users keep being served.
 
-\begin{figure}[t]
+\begin{figure}[!tb]
 \centering
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.6mm]}]
 \fill[black!10] (2.0,0) rectangle (6.4,2.05);

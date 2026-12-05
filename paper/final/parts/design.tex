@@ -2,7 +2,7 @@
 \section{Design}\label{sec:design}
 The detector follows the three principles derived in Section~\ref{sec:discussion}: a lightweight filter sends only suspicious traffic to a classifier, the detector runs on Kafka and Spark, and the reference of normal traffic is protected from what the detector judges to be an attack. Fig.~\ref{fig:arch} shows the architecture. All the detection logic is written once, as pure functions, and is driven both by an offline causal simulator (used to explore the design quickly) and by the Spark job (used to measure throughput, latency, memory and cost); a test checks, window by window, that both take the same decisions.
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.7mm]},
   bx/.style={draw=black!70,rounded corners=2pt,align=center,inner sep=3pt,minimum height=1.05cm},

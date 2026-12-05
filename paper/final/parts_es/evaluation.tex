@@ -12,10 +12,17 @@
 
 \emph{Líneas base.} Además de los dos extremos (clasificar todo, y el filtro solo), comparamos con un umbral estático de tasa (4 registros/s, elegido con el mismo criterio que nuestro umbral), el traspaso invertido de Pandey y Mishra~\cite{pandey} con una referencia que no se congela (todas las ventanas admitidas; umbral elegido con el criterio), y una versión causal de su regla de cuartiles: una ventana es extrema, y se etiqueta como ataque sin clasificación, si su tasa logarítmica (o la entropía de direcciones de destino) queda fuera del rango intercuartílico de la hora anterior; solo se clasifican las ventanas restantes.
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rq1_curves.pdf}
+\caption{RQ1: recall por flujo frente a la fracción de registros enviados al clasificador, por proporción de reproducción, en validación (arriba) y en el día de prueba (abajo); media sobre 20 semillas con $\pm1$ desviación estándar. Detector de dos etapas (barrido de umbral; $\theta=1.5$ congelado marcado), umbral estático de tasa, traspaso invertido, regla causal de cuartiles, filtro solo y clasificar todo.}
+\label{fig:rq1}
+\end{figure*}
+
 \subsection{Líneas base de clasificadores}
 La Tabla~\ref{tab:clf} compara seis clasificadores. En la parte de validación del día de entrenamiento todos alcanzan un recall por flujo de 0.917--0.927 con una FPR entre 0.02\% y 0.11\%, y su costo de inferencia abarca un factor de~30. El recall no es mayor porque los ataques no vistos en el entrenamiento no se detectan (Tabla~\ref{tab:unseen}): el mejor modelo etiqueta como ataque solo 9.5\% de los registros SYN y 20.8\% de los registros UDP-lag, y 96\% de su ganancia de particiones está en una sola característica, la longitud mínima de paquete. En el día de prueba, donde todo tipo de ataque excepto PortMap se vio en el entrenamiento, el recall es de 1.000 pero la FPR sube a 2.96\%, cerca de 130 veces su valor de validación: el tráfico benigno de un día no es un modelo confiable del del otro. El recall en el día de prueba es en parte memorización: 70\% de sus registros de ataque tienen un vector de características que también ocurre en el día de entrenamiento, incluido el 99.5\% de los registros PortMap. En los vectores de ataque nunca vistos en el entrenamiento el recall sigue siendo 0.9998, pero en los 914 registros PortMap novedosos es 0.943. Eliminar las características de la pila TCP (tamaños de ventana iniciales, longitudes de cabecera) reduce a la mitad la FPR del día de prueba (1.59\%), lo que sugiere que parte de la separación aprendida en el día de entrenamiento es específica de sus hosts.
 
-\begin{table}[t]
+\begin{table}[!tb]
 \caption{Clasificadores: costo y calidad por flujo}
 \label{tab:clf}
 \centering
@@ -24,7 +31,7 @@ La Tabla~\ref{tab:clf} compara seis clasificadores. En la parte de validación d
 \par\vspace{2pt}{\scriptsize\raggedright CPU s/$10^6$: tiempo de inferencia de un solo hilo por millón de registros. Val: día de entrenamiento después de las 12:36:57, modelos ajustados antes de esa hora. Test: día de prueba, modelos reajustados con todo el día de entrenamiento.\par}
 \end{table}
 
-\begin{table}[t]
+\begin{table}[!tb]
 \caption{Recall de validación sobre tipos de ataque no vistos en el entrenamiento}
 \label{tab:unseen}
 \centering
@@ -34,14 +41,7 @@ La Tabla~\ref{tab:clf} compara seis clasificadores. En la parte de validación d
 \subsection{RQ1: calidad frente a costo}\label{sec:rq1}
 La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f$ de registros enviados al clasificador, en la parte de validación del día de entrenamiento (arriba) y en el día de prueba (abajo); las Tablas~\ref{tab:rq1val} y~\ref{tab:rq1test} dan los puntos de operación.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_rq1_curves.pdf}
-\caption{RQ1: recall por flujo frente a la fracción de registros enviados al clasificador, por proporción de reproducción, en validación (arriba) y en el día de prueba (abajo); media sobre 20 semillas con $\pm1$ desviación estándar. Detector de dos etapas (barrido de umbral; $\theta=1.5$ congelado marcado), umbral estático de tasa, traspaso invertido, regla causal de cuartiles, filtro solo y clasificar todo.}
-\label{fig:rq1}
-\end{figure*}
-
-\begin{table*}[t]
+\begin{table*}[!t]
 \caption{RQ1 en validación (día de entrenamiento tras la partición; 20 semillas)}
 \label{tab:rq1val}
 \centering
@@ -49,13 +49,15 @@ La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f
 \par\vspace{2pt}{\scriptsize\raggedright $f$: fracción de registros enviados al clasificador ($\pm$ d.e. entre semillas); $C$: segundos de CPU por millón de registros, ec.~\eqref{eq:cost}; $R_{ep}$: fracción de episodios de inundación detectados por una alarma verdadera; $\tilde D$: retardo mediano; FA/h: alarmas por hora de ventanas libres de ataque; $P_{ch}$: probabilidad de acertar un episodio por azar con esa tasa de alarmas.\par}
 \end{table*}
 
-\begin{table*}[t]
+\begin{table*}[!t]
 \caption{RQ1 en el día de prueba (configuraciones congeladas; 20 semillas)}
 \label{tab:rq1test}
 \centering
 \input{tables/tab_rq1_test.tex}
 \par\vspace{2pt}{\scriptsize\raggedright Columnas como en la Tabla~\ref{tab:rq1val}.\par}
 \end{table*}
+
+
 
 \emph{Con la proporción real, analizar menos no ahorra nada.} Casi todo registro pertenece a una inundación, de modo que todo detector de dos etapas que sigue detectando envía casi todos los registros al clasificador (99.9\% o más en ambos días); los diseños que etiquetan ventanas completas sin un clasificador son más baratos (el traspaso invertido envía 96\%, la regla de cuartiles 12\%, el filtro solo ninguno), y etiquetan como ataque 3.2\%, 73\% y 95\% de los registros benignos del día de prueba, frente a 2.9\% de nuestro detector.
 
@@ -67,7 +69,7 @@ La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f
 
 \emph{Diagnóstico (a posteriori).} Tras ver el día de prueba, nos preguntamos si una regla de alarma relativa al volumen eliminaría el problema: una ventana alarma solo si al menos una fracción $q$ de sus registros se etiqueta como ataque. Este análisis es independiente de la evaluación congelada. Con $q=0.2$ (Tabla~\ref{tab:posthoc}, Fig.~\ref{fig:posthoc}), con 10:1 en el día de prueba el detector de dos etapas envía 62\% de los registros con $\theta=1.5$ y 34\% con $\theta=2$, detecta todo episodio con menos de una falsa alarma por hora ($P_{ch}=0.10$--$0.13$), mientras que el umbral estático sigue enviando 99\%. La regla tiene un costo que muestran los datos de validación: las inundaciones de tipos de ataque no vistos en el entrenamiento, que el clasificador etiqueta como ataque con demasiada poca frecuencia para alcanzar el 20\% de una ventana, dejan de detectarse ($R_{ep}=0.67$ en validación con 10:1). Cómo fijar la regla de alarma sin conocer la FPR del despliegue queda abierto.
 
-\begin{table*}[t]
+\begin{table*}[!t]
 \caption{Análisis a posteriori: regla de alarma relativa al volumen (no forma parte de la evaluación congelada)}
 \label{tab:posthoc}
 \centering
@@ -75,7 +77,7 @@ La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f
 \par\vspace{2pt}{\scriptsize\raggedright $q$: proporción mínima de los registros de una ventana etiquetados como ataque para una alarma (regla congelada: ninguna, solo al menos tres registros). Medias sobre 20 semillas.\par}
 \end{table*}
 
-\begin{figure}[t]
+\begin{figure}[!tb]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_posthoc.pdf}
 \caption{A posteriori, día de prueba con 10:1: fracción enviada frente a alarmas por hora de tráfico libre de ataque para el detector de dos etapas bajo la regla de alarma congelada y bajo reglas relativas al volumen ($q=0.1, 0.2$).}
@@ -84,14 +86,14 @@ La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f
 
 \emph{Otras palancas.} El clasificador es la mayor palanca de costo (Fig.~\ref{fig:rq1cost}): reemplazar el modelo de 200 árboles por uno de 50 árboles sobre sus ocho características más informativas reduce $C$ al clasificar todo de 3.46 a 0.61 CPU-s por millón de registros (82\%) en el día de prueba, con un recall de 0.9997 y una FPR de 3.50\% en lugar de 3.01\%; el filtro añade entonces poco, porque $c_f$ ya no es pequeño respecto de $c_c$. El largo de la ventana intercambia evidencia por retardo (Fig.~\ref{fig:rq1window}, validación con 10:1): para mantener el recall por flujo en cerca de 0.91, el detector debió enviar 73\%, 65\% y 64\% de los registros con ventanas de 2, 5 y 10~s, con retardos medianos de 13, 16 y 19~s: las ventanas más largas necesitan menos clasificación para el mismo recall pero retrasan la alarma, y más allá de 5~s aportaron poco. Añadir entropías de direcciones y puertos al filtro alcanzó el mismo recall (0.914) enviando 57\% en lugar de 64\% de los registros; las dejamos fuera porque, con un puñado de direcciones fijas de atacante y víctima en este banco de pruebas, no podemos descartar que la mejora provenga del banco de pruebas.
 
-\begin{figure}[t]
+\begin{figure}[!tb]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq1_cost.pdf}
 \caption{RQ1: recall por flujo frente al costo $C$ en el día de prueba para el detector de dos etapas con el clasificador completo y con el más barato (8 características principales) (media sobre 20 semillas).}
 \label{fig:rq1cost}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!tb]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq1_window.pdf}
 \caption{Validación (día de entrenamiento, 10:1, 20 semillas): efecto del largo de la ventana (izquierda) y de añadir entropías de direcciones/puertos al filtro (derecha).}
@@ -99,9 +101,7 @@ La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f
 \end{figure}
 
 \subsection{RQ2: escalamiento con la tasa de entrada}\label{sec:rq2}
-\emph{Experimento.} Ejecutamos el detector congelado (con el clasificador de validación) y el trabajo que clasifica todo sobre Kafka y Spark con 1, 2 y 4 workers de dos núcleos cada uno, sobre dos tramos del día de entrenamiento: uno con predominio benigno (14:30--14:35: registros benignos y la cola de baja tasa etiquetada TFTP, de los que el filtro envía la mitad al clasificador) y una inundación (una inundación DNS, 11:07--11:12, de la que los envía todos). Un tramo tiene una densidad fija de registros por segundo de tiempo de evento (1.75 y 8,534), así que para ofrecer una tasa $\lambda$ lo escalamos a esa densidad: cada registro se replica (o, por debajo de uno, se conserva con una probabilidad) $k=\lambda/\rho_0$ veces con un desplazamiento temporal aleatorio de hasta 30~s (2~s para la inundación), y la referencia de normalidad se inicializa con los cinco minutos anteriores al tramo, escalados del mismo modo. El flujo con predominio benigno es, por tanto, cinco minutos de tráfico benigno copiados miles de veces, lo que mantiene realistas las estadísticas de las ventanas pero no la diversidad de los registros. El tramo de inundación está en la parte del día de entrenamiento con la que se ajustó el clasificador, así que de estas ejecuciones reportamos solo rendimiento, retardo, memoria y costo, nunca calidad de detección. Dos tipos de ejecución responden a preguntas distintas, y cada condición se repite tres veces. En las ejecuciones de \emph{saturación}, Kafka se llena primero con cinco minutos de tiempo de evento a 32,000 registros/s (9.1--9.6 millones de registros) y el trabajo se arranca después; $\mu_{sat}$ es la tasa a la que procesa esa cola acumulada en régimen estacionario, $C$ los segundos de CPU de todos los contenedores de Spark por millón de registros en el mismo intervalo, y $M$ la suma de sus picos de memoria. En las ejecuciones en \emph{tiempo real}, un productor reproduce el flujo en tiempo de evento a 8,000 o 16,000 registros/s durante 300~s (240~s para la inundación), y medimos el retardo desde que se envía el último registro de una ventana hasta que se toma su decisión, y si el sistema da abasto (la cola pendiente no crece más de un 5\% de $\lambda$ por segundo y el retardo no crece). En todas las ejecuciones de saturación, las decisiones por ventana del trabajo de Spark fueron idénticas a las del simulador sobre los mismos registros.
-
-\begin{table*}[t]
+\begin{table*}[!t]
 \caption{RQ2: rendimiento de saturación, costo y memoria sobre Kafka y Spark (un portátil; 3 repeticiones)}
 \label{tab:rq2}
 \centering
@@ -109,7 +109,10 @@ La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f
 \par\vspace{2pt}{\scriptsize\raggedright $\mu_{sat}$: registros procesados por segundo desde un tópico precargado, mediana (mín--máx) sobre 3 repeticiones; speed-up: aceleración respecto a un worker; $C$: segundos de CPU de todos los contenedores de Spark por millón de registros (mediana); $M$: suma de los picos de memoria de los contenedores de Spark; $f$: fracción de registros clasificados. Los flujos son reproducciones escaladas en densidad (véase el texto).\par}
 \end{table*}
 
-\begin{figure}[t]
+\emph{Experimento.} Ejecutamos el detector congelado (con el clasificador de validación) y el trabajo que clasifica todo sobre Kafka y Spark con 1, 2 y 4 workers de dos núcleos cada uno, sobre dos tramos del día de entrenamiento: uno con predominio benigno (14:30--14:35: registros benignos y la cola de baja tasa etiquetada TFTP, de los que el filtro envía la mitad al clasificador) y una inundación (una inundación DNS, 11:07--11:12, de la que los envía todos). Un tramo tiene una densidad fija de registros por segundo de tiempo de evento (1.75 y 8,534), así que para ofrecer una tasa $\lambda$ lo escalamos a esa densidad: cada registro se replica (o, por debajo de uno, se conserva con una probabilidad) $k=\lambda/\rho_0$ veces con un desplazamiento temporal aleatorio de hasta 30~s (2~s para la inundación), y la referencia de normalidad se inicializa con los cinco minutos anteriores al tramo, escalados del mismo modo. El flujo con predominio benigno es, por tanto, cinco minutos de tráfico benigno copiados miles de veces, lo que mantiene realistas las estadísticas de las ventanas pero no la diversidad de los registros. El tramo de inundación está en la parte del día de entrenamiento con la que se ajustó el clasificador, así que de estas ejecuciones reportamos solo rendimiento, retardo, memoria y costo, nunca calidad de detección. Dos tipos de ejecución responden a preguntas distintas, y cada condición se repite tres veces. En las ejecuciones de \emph{saturación}, Kafka se llena primero con cinco minutos de tiempo de evento a 32,000 registros/s (9.1--9.6 millones de registros) y el trabajo se arranca después; $\mu_{sat}$ es la tasa a la que procesa esa cola acumulada en régimen estacionario, $C$ los segundos de CPU de todos los contenedores de Spark por millón de registros en el mismo intervalo, y $M$ la suma de sus picos de memoria. En las ejecuciones en \emph{tiempo real}, un productor reproduce el flujo en tiempo de evento a 8,000 o 16,000 registros/s durante 300~s (240~s para la inundación), y medimos el retardo desde que se envía el último registro de una ventana hasta que se toma su decisión, y si el sistema da abasto (la cola pendiente no crece más de un 5\% de $\lambda$ por segundo y el retardo no crece). En todas las ejecuciones de saturación, las decisiones por ventana del trabajo de Spark fueron idénticas a las del simulador sobre los mismos registros.
+
+
+\begin{figure}[!tb]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq2.pdf}
 \caption{RQ2: rendimiento de saturación (izquierda) y costo de CPU por millón de registros (derecha) frente al número de workers de Spark, para el detector de dos etapas y para clasificar cada registro, en el tramo con predominio benigno y en el de inundación (mediana y mín--máx sobre 3 repeticiones).}
@@ -120,19 +123,14 @@ La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f
 
 \emph{Por debajo de la saturación, el sistema añade unos tres segundos a cada decisión.} Con 8,000 registros/s ofrecidos (7,576--7,991 entregados), las 24 ejecuciones en tiempo real dieron abasto, con 1, 2 y 4 workers y en ambos tramos; el retardo mediano por ejecución fue de 2.3--3.3~s tras el envío del último registro de una ventana, de los que 2~s son el margen de retraso que espera la marca de agua (Sección~\ref{sec:design}) y 0.3--1.3~s son procesamiento; el percentil 95 nunca superó 3.5~s, ningún registro llegó demasiado tarde y las decisiones coincidieron con las del simulador en todas las ventanas. Este retardo se suma al retardo de detección $D$ medido en la RQ1, que se cuenta desde el primer registro de ataque hasta el final de la ventana que da la alarma. Con 16,000 registros/s el productor, que se ejecuta en la misma máquina, no pudo mantener el ritmo: entregó 10,077--14,485 registros/s, se retrasó hasta 155~s y luego envió a ráfagas, de modo que el 2.6\% de los registros llegó después de la marca de agua y se descartó (una de las 18 ejecuciones falló en el productor y no se cuenta). Estas ejecuciones miden los límites del generador de carga y no los del detector, que procesó lo que recibió con los tres tamaños de clúster (la mediana de $\mu_{sat}$ es de al menos 55,418 registros/s), y no las usamos para localizar el punto de saturación.
 
-\emph{En Spark, el filtro no aumenta el rendimiento.} En el tramo con predominio benigno, el detector de dos etapas clasifica la mitad de los registros pero procesa 0.91--0.98 veces los registros por segundo de clasificar todo; en la inundación, donde los clasifica todos, 0.85--0.88 veces. La razón está en dónde se gasta el costo. Forzar la fracción de ventanas enviadas al clasificador a 0, 0.25, 0.5 y 1 sobre un flujo benigno (2 workers, unos 13,500 registros/s, 3 repeticiones de cada una) da un costo en Spark de $C(f)=109.7\pm3.4+(10.5\pm5.8)\,f$ segundos de CPU por millón de registros (mínimos cuadrados, intervalos del 95\%): la clasificación es alrededor del 9\% del costo con $f=1$, y el resto es leer los registros de Kafka, convertirlos entre la JVM y Python, calcular las estadísticas de las ventanas y planificar los micro-lotes. El costo marginal del clasificador en Spark (10.5) es mayor que su costo en un solo hilo en el simulador (3.14), pero el costo de plataforma por registro es mucho mayor, así que en esta implementación filtrar puede ahorrar como mucho alrededor del 9\% de la CPU, y el almacén por ventana que permite al clasificador leer solo las ventanas marcadas cuesta aproximadamente lo mismo (un rendimiento un 12--15\% menor en la inundación, donde $f=1$). El ahorro medido en la RQ1 es, por tanto, un ahorro de trabajo de clasificación; se convierte en una ganancia de rendimiento solo en la medida en que la clasificación sea una parte grande del costo por registro, por ejemplo con un clasificador más pesado o una vía de ingesta más barata.
-
-\subsection{RQ3: confiabilidad de la referencia de normalidad}\label{sec:rq3}
-\emph{Experimento.} La inundación real más larga dura 28~minutos (TFTP) y la inundación SYN del día de prueba 9~minutos, por lo que la duración del ataque debe variarse sintéticamente. En el día de prueba tomamos los registros benignos de todo el día como fondo (repetidos una vez para cubrir el experimento) e insertamos la inundación SYN 45~minutos después del inicio, repetida consecutivamente hasta que dura de 5 a 240~minutos. Como las estadísticas de ventana son sumas, repetir la inundación a nivel de ventana es exacto. Lo hacemos con intensidad completa (cerca de 8,200 registros/s) y adelgazada a cerca de 12 y 2.5 registros/s, es decir, cerca de 7 y 1.4 veces la tasa benigna media del día de 1.76 registros/s, y con tres perfiles temporales: un inicio abrupto (escalón), una rampa lineal desde cero a lo largo de toda la duración y pulsos de 5~minutos encendido y 5~apagado; las rampas y los pulsos se obtienen mediante adelgazamiento por valor esperado de los agregados de ventana, lo que preserva las medias de cada ventana. Sesenta minutos después del ataque insertamos la inundación UDP como sonda para saber si la referencia resultó dañada. Por separado, sin ataque, aumentamos al doble y al triple la tasa benigna como un cambio legítimo del nivel de tráfico. Cada condición se repite con 5 semillas; el clasificador y el detector son los congelados (el clasificador final se entrenó con la breve inundación SYN del día de entrenamiento).
-
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_rq3_duration.pdf}
 \caption{RQ3 en el día de prueba: recall por flujo durante el ataque frente a la duración del ataque, para tres perfiles temporales (filas) y tres intensidades (columnas), y seis formas de mantener la referencia de normalidad (media $\pm$ d.e. sobre 5 semillas).}
 \label{fig:rq3}
 \end{figure*}
 
-\begin{table*}[t]
+\begin{table*}[!t]
 \caption{RQ3 en el día de prueba: recall durante un ataque de 240 minutos y costo de congelarse}
 \label{tab:rq3}
 \centering
@@ -140,9 +138,15 @@ La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f
 \par\vspace{2pt}{\scriptsize\raggedright Recall por flujo durante un ataque de 240 minutos (media sobre 5 semillas) por perfil e intensidad (registros/s). $f$ benign: fracción de ventanas enviadas al clasificador con tráfico libre de ataque. Rec.: minutos medianos hasta que esa fracción vuelve a su nivel previo tras un aumento legítimo al doble o al triple de la tasa benigna (media móvil de 2 minutos).\par}
 \end{table*}
 
+\emph{En Spark, el filtro no aumenta el rendimiento.} En el tramo con predominio benigno, el detector de dos etapas clasifica la mitad de los registros pero procesa 0.91--0.98 veces los registros por segundo de clasificar todo; en la inundación, donde los clasifica todos, 0.85--0.88 veces. La razón está en dónde se gasta el costo. Forzar la fracción de ventanas enviadas al clasificador a 0, 0.25, 0.5 y 1 sobre un flujo benigno (2 workers, unos 13,500 registros/s, 3 repeticiones de cada una) da un costo en Spark de $C(f)=109.7\pm3.4+(10.5\pm5.8)\,f$ segundos de CPU por millón de registros (mínimos cuadrados, intervalos del 95\%): la clasificación es alrededor del 9\% del costo con $f=1$, y el resto es leer los registros de Kafka, convertirlos entre la JVM y Python, calcular las estadísticas de las ventanas y planificar los micro-lotes. El costo marginal del clasificador en Spark (10.5) es mayor que su costo en un solo hilo en el simulador (3.14), pero el costo de plataforma por registro es mucho mayor, así que en esta implementación filtrar puede ahorrar como mucho alrededor del 9\% de la CPU, y el almacén por ventana que permite al clasificador leer solo las ventanas marcadas cuesta aproximadamente lo mismo (un rendimiento un 12--15\% menor en la inundación, donde $f=1$). El ahorro medido en la RQ1 es, por tanto, un ahorro de trabajo de clasificación; se convierte en una ganancia de rendimiento solo en la medida en que la clasificación sea una parte grande del costo por registro, por ejemplo con un clasificador más pesado o una vía de ingesta más barata.
+
+\subsection{RQ3: confiabilidad de la referencia de normalidad}\label{sec:rq3}
+\emph{Experimento.} La inundación real más larga dura 28~minutos (TFTP) y la inundación SYN del día de prueba 9~minutos, por lo que la duración del ataque debe variarse sintéticamente. En el día de prueba tomamos los registros benignos de todo el día como fondo (repetidos una vez para cubrir el experimento) e insertamos la inundación SYN 45~minutos después del inicio, repetida consecutivamente hasta que dura de 5 a 240~minutos. Como las estadísticas de ventana son sumas, repetir la inundación a nivel de ventana es exacto. Lo hacemos con intensidad completa (cerca de 8,200 registros/s) y adelgazada a cerca de 12 y 2.5 registros/s, es decir, cerca de 7 y 1.4 veces la tasa benigna media del día de 1.76 registros/s, y con tres perfiles temporales: un inicio abrupto (escalón), una rampa lineal desde cero a lo largo de toda la duración y pulsos de 5~minutos encendido y 5~apagado; las rampas y los pulsos se obtienen mediante adelgazamiento por valor esperado de los agregados de ventana, lo que preserva las medias de cada ventana. Sesenta minutos después del ataque insertamos la inundación UDP como sonda para saber si la referencia resultó dañada. Por separado, sin ataque, aumentamos al doble y al triple la tasa benigna como un cambio legítimo del nivel de tráfico. Cada condición se repite con 5 semillas; el clasificador y el detector son los congelados (el clasificador final se entrenó con la breve inundación SYN del día de entrenamiento).
+
+
 \emph{Una referencia adaptativa absorbe el ataque.} Cuando se admiten todas las ventanas, la referencia sigue al ataque: con intensidad completa el recall por flujo es 1.00 para un ataque en escalón de 5 minutos pero 0.20 para 240 minutos, y tras 240 minutos está entre 0.06 y 0.27 para todo perfil e intensidad (Tabla~\ref{tab:rq3}); la sonda una hora después se detecta solo con un recall de 0.43--0.66. La Fig.~\ref{fig:rq3time} muestra el mecanismo: el recall se desploma en los primeros minutos, cuando las ventanas del ataque han desplazado la media e inflado la varianza de la referencia.
 
-\begin{figure}[t]
+\begin{figure}[!tb]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq3_time.pdf}
 \caption{RQ3: recall por flujo frente al tiempo desde el inicio de un ataque en escalón de 240 minutos con intensidad completa (día de prueba).}
@@ -153,7 +157,7 @@ La Fig.~\ref{fig:rq1} muestra el recall por flujo en función de la fracción $f
 
 \emph{La protección mediante la decisión de dos etapas, con una retención, es el mejor compromiso que encontramos, con dos límites.} Excluir solo las ventanas con una alarma confirmada, y mantener la referencia cerrada durante dos minutos calmados tras cada alarma, mantiene el recall en 0.98--1.00 con intensidad completa y con 12 registros/s para todo perfil y duración, y en 0.78--0.87 para escalones y pulsos con 2.5 registros/s, sin decaer con la duración; se adapta a un aumento legítimo del doble en 5 minutos y a uno del triple en 22.5 minutos. Su primer límite es una rampa lenta de baja intensidad, que entra en la referencia antes de la primera alarma (recall de 0.52 con 2.5 registros/s durante 240 minutos). El segundo es la dependencia del clasificador: las falsas alarmas reabren la retención, que es lo que la hizo congelarse con el volumen 10:1 en la RQ1. La sanitización al estilo de Cretu, que admite los registros que el clasificador etiqueta como benignos, se adapta en 2 minutos pero falla con 2.5 registros/s (recall de 0.09--0.38); no aislamos la razón. Forzar la readmisión tras 30 minutos congelados deja entrar los ataques largos (recall de 0.27--0.50 con 2.5 registros/s tras 240 minutos). El umbral estático no necesita referencia y mantiene el recall con alta intensidad, pero con 2.5 registros/s detecta menos que nuestro detector (0.25--0.47), y tras un aumento del triple envía 77\% de las ventanas libres de ataque al clasificador durante 26 minutos.
 
-\begin{figure}[t]
+\begin{figure}[!tb]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq3_cost.pdf}
 \caption{RQ3: fracción de ventanas enviadas al clasificador con tráfico libre de ataque antes y una hora después de un aumento legítimo del triple de la tasa benigna (día de prueba), con los minutos medianos necesarios para volver al nivel anterior.}
