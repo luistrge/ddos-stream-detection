@@ -120,7 +120,7 @@ authors, with a team of specialized sub-agents (`.claude/agents/`, details in
 
 | Role | Model / effort | Job | Writes? |
 |---|---|---|---|
-| Main session (orchestrator) | Opus / high | Plans phases, designs experiments, interprets results, decides, writes the paper | yes |
+| Main session (orchestrator) | Opus / high | Plans phases, designs experiments, interprets results, decides | yes |
 | `implementer` | Sonnet / medium | Implements one fully specified milestone with its tests | yes |
 | `Explore` | Haiku / low | Finds code and facts, answers with `file:line` | no |
 | `log-reader` | Haiku / low | Summarizes long Spark/Kafka/experiment logs in ≤ 15 lines | no |
