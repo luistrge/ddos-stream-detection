@@ -8,5 +8,5 @@
   8k rec/s sustained in 24/24 runs, delay p50 2.3-3.3 s; classification ~9% of Spark per-record cost
   (C(f) = 109.7 + 10.5 f), so the filter does not raise Spark throughput (0.85-0.98 x classify-all).
 - **Next:** only Luis's TODOs (below) and a final read of the PDF.
-- **TODO(Luis):** search engines/strings/dates and exclusion reasons (paper/final/parts/related.tex).
+- **TODO(Luis):** search engines/databases, search strings and dates (paper/final/parts/related.tex). Exclusion reasons for LUCID, Gumaste, SSK-DDoS written from the PDFs (2026-12-05).
 - **Resume:** `claude --continue`; re-read CLAUDE.md, this file, docs/DECISIONS.md (D-014..D-018).
