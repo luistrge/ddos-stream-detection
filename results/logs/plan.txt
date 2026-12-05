@@ -1,0 +1,3 @@
+PLAN p5_rq2_costmodel: workers=[2] realtime (rate, s) per N={2: [(16000, 150)]} saturation=None detectors=['f0', 'f025', 'f05', 'f1'] repeats=3 -> 12 runs, est 0.9 h
+PLAN p5_rq2_benign: workers=[1, 2, 4] realtime (rate, s) per N={1: [(8000, 300), (16000, 300)], 2: [(8000, 300), (16000, 300)], 4: [(8000, 300), (16000, 300)]} saturation=rho 32000 x 300 s event time x3 detectors=['two_stage', 'classify_only'] repeats=3 -> 54 runs, est 5.8 h
+PLAN p5_rq2_flood: workers=[1, 2, 4] realtime (rate, s) per N={1: [(8000, 240)], 2: [], 4: []} saturation=rho 32000 x 300 s event time x3 detectors=['two_stage', 'classify_only'] repeats=3 -> 24 runs, est 2.2 h

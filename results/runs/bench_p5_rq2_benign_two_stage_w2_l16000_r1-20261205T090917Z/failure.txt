@@ -1,0 +1,1 @@
+RuntimeError: producer failed (see results/runs/bench_p5_rq2_benign_two_stage_w2_l16000_r1-20261205T090917Z/producer.out):     raise RuntimeError(f"{len(errs)} send errors, first: {errs[0]!r}")

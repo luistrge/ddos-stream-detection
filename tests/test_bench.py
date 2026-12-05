@@ -172,3 +172,23 @@ def test_sim_agreement_identical_and_perturbed():
                            .otherwise(pl.col("alarm").cast(pl.Boolean)).alias("alarm"))
     r2 = bench.sim_agreement(df.select(["t", *SOURCE_COLS]), p, bad, fields, 0.5)
     assert abs(r2["sim_agreement"] - (1 - 1 / job.height)) < 1e-9
+
+
+def test_sat_window_and_cpu():
+    # 100 batches, 1 s apart, 1000 records each; total prefilled 100k -> done at 90k records (batch 90)
+    B = [{"wall": 1000.0 + i, "rows_in": 1000} for i in range(100)]
+    smp = [{"wall": 990.0 + i, "c": "spark-worker#0", "usage_usec": int(2e6 * i), "cur": 1, "peak": 1}
+           for i in range(120)] + [{"wall": 990.0 + i, "c": "kafka#0", "usage_usec": int(1e6 * i), "cur": 1, "peak": 1}
+                                   for i in range(120)]
+    r = bench.sat_window(B, 0.0, 100000.0, smp)
+    assert abs(r["mu_sat"] - 1000.0) < 1e-6 and r["sat_window_s"] > 50
+    assert abs(r["C_sat_cpu_s_per_1e6"] - 2.0 / 1000 * 1e6) < 1.0      # 2 CPU-s per 1000 records
+    assert abs(r["sat_cpu_kafka_per_1e6"] - 1000.0) < 1.0
+    assert bench.sat_window(B[:1], 0.0, 100000.0, smp)["mu_sat"] is None
+
+
+def test_rates_for_and_estimate():
+    cfg = {"workers": [1, 2], "rates": [8000], "rates_by_workers": {2: []}, "duration_s": 90, "repeats": 3,
+           "saturation": {"rho": 24000, "dur_s": 240, "repeats": 3}, "detectors": [1, 2]}
+    assert bench.rates_for(cfg, 1) == [8000.0] and bench.rates_for(cfg, 2) == []
+    assert bench.estimate_wall_s(cfg) > 3600

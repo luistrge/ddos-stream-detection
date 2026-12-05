@@ -179,39 +179,37 @@ POL_STYLE = {"contaminated": ("o", "-"), "protected_flag": ("s", "-"), "protecte
 
 # ---------------------------------------------------------------- 7. RQ2 (bench results may not exist)
 def fig_rq2() -> bool:
-    p, pm = TABLES / "bench_p5_bench.csv", TABLES / "bench_p5_bench_mu.csv"
-    if not p.exists() or not pm.exists():
-        print("fig_rq2: bench_p5_bench*.csv missing -> skipped")
+    """mu_sat and steady-state C vs workers, per detector and scenario (results/tables/rq2_saturation.csv,
+    written by `python -m ddos.rq2`); error bars = min..max over 3 repeats."""
+    p = TABLES / "rq2_saturation.csv"
+    if not p.exists():
+        print("fig_rq2: rq2_saturation.csv missing (run python -m ddos.rq2) -> skipped")
         return False
-    b = pl.read_csv(p, infer_schema_length=10000)
-    mu = pl.read_csv(pm)
-    fig, axes = plt.subplots(1, 3, figsize=(W2, 2.2))
-    wk = sorted(b["workers"].unique().to_list())
-    cm = plt.get_cmap("viridis")
-    cw = {w: cm(i / max(1, len(wk) - 1) * 0.9) for i, w in enumerate(wk)}
+    g = pl.read_csv(p).sort("workers")
+    fig, axes = plt.subplots(1, 2, figsize=(W1, 2.35))
     D = DATA.setdefault("rq2", {})
-    mu = mu.sort("workers")
-    ax = axes[0]
-    ax.errorbar(mu["workers"], mu["mu_rep_median"],
-                yerr=[mu["mu_rep_median"] - mu["mu_rep_min"], mu["mu_rep_max"] - mu["mu_rep_median"]],
-                marker="o", ms=3, capsize=2, color=COL["final"])
-    ax.set_xlabel("Spark workers")
-    ax.set_ylabel(r"max. sustained $\mu$ (rec/s)")
-    ax.set_xticks(wk)
-    D["mu"] = rows_of(mu, ["workers", "mu_rep_median", "mu_rep_min", "mu_rep_max"])
-    for ax, col, yl in [(axes[1], "latency_p50", "latency p50 (s)"), (axes[2], "C_cpu_s_per_1e6", r"$C$ (CPU-s per $10^6$ rec)")]:
-        for w in wk:
-            d = b.filter(pl.col("workers") == w).group_by("lambda_target").agg(
-                pl.col("lambda_achieved").median(), pl.col(col).median(), pl.col(col).min().alias("lo"),
-                pl.col(col).max().alias("hi")).sort("lambda_achieved")
-            ax.errorbar(d["lambda_achieved"], d[col], yerr=[d[col] - d["lo"], d["hi"] - d[col]], marker="o", ms=2.5,
-                        capsize=1.5, color=cw[w], label=f"{w} worker{'s' if w > 1 else ''}")
-            D[f"{col}/w{w}"] = rows_of(d, ["lambda_achieved", col, "lo", "hi"])
-        ax.set_xlabel(r"offered rate $\lambda$ (rec/s)")
-        ax.set_ylabel(yl)
-    axes[1].set_yscale("log")
-    axes[1].legend(loc="upper left")
-    fig.tight_layout(w_pad=0.6)
+    sty = {"benign-dominant": ("-", "o"), "flood": ("--", "s")}
+    for (det, key) in (("two_stage", "final"), ("classify_only", "classify_all")):
+        for scen, (ls, mk) in sty.items():
+            d = g.filter((pl.col("detector") == det) & (pl.col("scenario") == scen))
+            if d.height == 0:
+                continue
+            lab = f"{LAB[key].replace(' (D-014)', '')}, {scen}"
+            for ax, c, lo, hi, sc in ((axes[0], "mu_med", "mu_min", "mu_max", 1e3), (axes[1], "C_med", "C_min", "C_max", 1)):
+                y = d[c] / sc
+                ax.errorbar(d["workers"], y, yerr=[y - d[lo] / sc, d[hi] / sc - y], color=COL[key], ls=ls, marker=mk,
+                            ms=2.8, capsize=1.5, label=lab)
+            D[f"{det}/{scen}"] = rows_of(d, ["workers", "mu_med", "mu_min", "mu_max", "C_med", "C_min", "C_max", "M_med", "f"])
+    for ax in axes:
+        ax.set_xlabel("Spark workers")
+        ax.set_xticks([1, 2, 4])
+    axes[0].set_ylabel(r"$\mu_{sat}$ ($10^3$ rec/s)")
+    axes[1].set_ylabel(r"$C$ (CPU-s per $10^6$ rec)")
+    axes[0].set_ylim(bottom=0)
+    axes[1].set_ylim(bottom=0)
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="upper center", ncol=2, fontsize=5.6, frameon=False, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(w_pad=0.6, rect=(0, 0, 1, 0.87))
     savefig(fig, "fig_rq2")
     return True
 

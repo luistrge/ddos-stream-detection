@@ -1,0 +1,17 @@
+{
+ "machine": "Mac17,3",
+ "cpu": "Apple M5",
+ "ncpu": 10,
+ "perf_cores": "4",
+ "eff_cores": "6",
+ "mem_gb": 24.0,
+ "os": "macOS-26.6.2-arm64-arm-64bit",
+ "python": "3.10.20",
+ "power": "Now drawing from 'AC Power'",
+ "docker_ncpu": 10,
+ "docker_mem_bytes": 12480258048,
+ "docker_version": "29.10.1",
+ "docker_os": "Docker Desktop",
+ "docker_kernel": "7.0.14-linuxkit",
+ "battery": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22347875)\t70%; charging; 2:38 remaining present: true"
+}

@@ -42,10 +42,15 @@ services:
       SPARK_WORKER_CORES: 2
       SPARK_WORKER_MEMORY: 1800m
     depends_on: [spark-master]
+    volumes: ["./:/app", "spark_store:/store"]   # shared per-window flow store (named volume, not virtiofs)
     mem_limit: 2.2g
 
   spark-driver:
     <<: *spark
     command: sleep infinity
+    volumes: ["./:/app", "spark_store:/store"]
     mem_limit: 2.5g
     depends_on: [spark-master, kafka]
+
+volumes:
+  spark_store:

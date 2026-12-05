@@ -1,0 +1,45 @@
+bootstrap: kafka:9092
+checkpoint_dir: /tmp/ckpt/bench_p5_bench_smoke_sat_two_stage_w1_sat_r1-20261205T055030Z
+detector:
+  admit_max: 2.0
+  clip_c: 3.0
+  epoch: 60.0
+  hold_exit: 12
+  mode: two_stage
+  policy: protected
+  protect_on: alarm_hold
+  ref_init:
+    frozen_epochs: 0
+    mean:
+    - 4.178372168802927
+    - 3.484388599968
+    - 0.18333779802235245
+    - 8.976941647791964
+    - 8.25999204474434
+    - 5.9652450251276905
+    - 0.0012091738506488229
+    n_updates: 5
+    var:
+    - 0.09099633254916986
+    - 0.4816097544465774
+    - 0.02701993171229465
+    - 0.8695213621558767
+    - 0.9293931921248652
+    - 0.14532034476214745
+    - 1.9804591590274295e-05
+  score: zmax
+  theta: 1.5
+  w: 10.0
+  warmup_epochs: 5
+force_send_fraction: null
+lateness: 2.0
+max_offsets_per_trigger: 300000
+model: /app/models/p2_classifiers-20261204T235223Z/lgbm_full
+out_dir: /app/results/runs
+partitions: 8
+run_id: bench_p5_bench_smoke_sat_two_stage_w1_sat_r1-20261205T055030Z
+schema: /app/results/runs/bench_p5_bench_smoke_sat_two_stage_w1_sat_r1-20261205T055030Z/schema.json
+store_dir: /store/bench_p5_bench_smoke_sat_two_stage_w1_sat_r1-20261205T055030Z
+topic: bench_1796449830_1_24000_1
+trigger_s: 1
+warmup: 2

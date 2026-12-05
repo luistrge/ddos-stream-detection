@@ -1,0 +1,45 @@
+bootstrap: kafka:9092
+checkpoint_dir: /tmp/ckpt/bench_p5_rq2_costmodel_f0_w2_l16000_r1-20261205T064818Z
+detector:
+  admit_max: 2.0
+  clip_c: 3.0
+  epoch: 60.0
+  hold_exit: 12
+  mode: two_stage
+  policy: protected
+  protect_on: alarm_hold
+  ref_init:
+    frozen_epochs: 0
+    mean:
+    - 9.93314918947646
+    - 1.665234514033542
+    - 1.2928223020196596
+    - 3.289168620528018
+    - 10.319563611660236
+    - 2.592489246637037
+    - 0.0008793598103166308
+    n_updates: 5
+    var:
+    - 0.20654667749823902
+    - 0.1322354395539382
+    - 0.27908474413363393
+    - 0.539488719164054
+    - 8.102726274601734
+    - 0.4486870412145128
+    - 9.091522195071054e-06
+  score: zmax
+  theta: 1.5
+  w: 10.0
+  warmup_epochs: 5
+force_send_fraction: 0.0
+lateness: 2.0
+max_offsets_per_trigger: 200000
+model: /app/models/p2_classifiers-20261204T235223Z/lgbm_full
+out_dir: /app/results/runs
+partitions: 8
+run_id: bench_p5_rq2_costmodel_f0_w2_l16000_r1-20261205T064818Z
+schema: /app/results/runs/bench_p5_rq2_costmodel_f0_w2_l16000_r1-20261205T064818Z/schema.json
+store_dir: /store/bench_p5_rq2_costmodel_f0_w2_l16000_r1-20261205T064818Z
+topic: bench_1796453299_2_16000_1
+trigger_s: 1
+warmup: 4

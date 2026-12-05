@@ -1,0 +1,45 @@
+bootstrap: kafka:9092
+checkpoint_dir: /tmp/ckpt/bench_p5_bench_flood_store_two_stage_w1_l8000_r1-20261205T054622Z
+detector:
+  admit_max: 2.0
+  clip_c: 3.0
+  epoch: 60.0
+  hold_exit: 12
+  mode: two_stage
+  policy: protected
+  protect_on: alarm_hold
+  ref_init:
+    frozen_epochs: 0
+    mean:
+    - 3.0990041458604387
+    - 3.4733885629376724
+    - 0.19052586668530563
+    - 8.948639188341955
+    - 8.290874067450696
+    - 5.965232367612787
+    - 0.0011534715025690524
+    n_updates: 5
+    var:
+    - 0.10049052605013561
+    - 0.5322747967602814
+    - 0.031287978675445395
+    - 1.032704762879779
+    - 0.9991625323189979
+    - 0.1629536956689394
+    - 1.6722645261431974e-05
+  score: zmax
+  theta: 1.5
+  w: 10.0
+  warmup_epochs: 5
+force_send_fraction: null
+lateness: 2.0
+max_offsets_per_trigger: 200000
+model: /app/models/p2_classifiers-20261204T235223Z/lgbm_full
+out_dir: /app/results/runs
+partitions: 8
+run_id: bench_p5_bench_flood_store_two_stage_w1_l8000_r1-20261205T054622Z
+schema: /app/results/runs/bench_p5_bench_flood_store_two_stage_w1_l8000_r1-20261205T054622Z/schema.json
+store_dir: /store/bench_p5_bench_flood_store_two_stage_w1_l8000_r1-20261205T054622Z
+topic: bench_1796449582_1_8000_1
+trigger_s: 1
+warmup: 2

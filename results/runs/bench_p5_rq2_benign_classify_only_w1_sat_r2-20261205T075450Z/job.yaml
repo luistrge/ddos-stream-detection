@@ -1,0 +1,45 @@
+bootstrap: kafka:9092
+checkpoint_dir: /tmp/ckpt/bench_p5_rq2_benign_classify_only_w1_sat_r2-20261205T075450Z
+detector:
+  admit_max: 2.0
+  clip_c: 3.0
+  epoch: 60.0
+  hold_exit: 12
+  mode: classify_all
+  policy: protected
+  protect_on: alarm_hold
+  ref_init:
+    frozen_epochs: 0
+    mean:
+    - 10.520760783778945
+    - 1.58642925414554
+    - 1.300563263373173
+    - 3.160592123160856
+    - 10.148649904217692
+    - 2.4521680371732044
+    - 0.0006247327521320329
+    n_updates: 5
+    var:
+    - 0.056021517366614766
+    - 0.037453369538872995
+    - 0.0970159345895201
+    - 0.25615060321310823
+    - 3.0751337303352515
+    - 0.3534858185281488
+    - 4.0390649223388585e-06
+  score: zmax
+  theta: 1.5
+  w: 10.0
+  warmup_epochs: 5
+force_send_fraction: null
+lateness: 2.0
+max_offsets_per_trigger: 300000
+model: /app/models/p2_classifiers-20261204T235223Z/lgbm_full
+out_dir: /app/results/runs
+partitions: 8
+run_id: bench_p5_rq2_benign_classify_only_w1_sat_r2-20261205T075450Z
+schema: /app/results/runs/bench_p5_rq2_benign_classify_only_w1_sat_r2-20261205T075450Z/schema.json
+store_dir: /store/bench_p5_rq2_benign_classify_only_w1_sat_r2-20261205T075450Z
+topic: bench_1796457290_1_32000_2
+trigger_s: 1
+warmup: 2

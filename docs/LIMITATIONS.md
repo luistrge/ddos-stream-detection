@@ -35,6 +35,11 @@ linked to run ids.
    not a networked cluster; thermal throttling under sustained load. *Mitigation:* plugged in, cool-down
    pauses, ≥ 3 repeats with median and range, fixed cores per worker (2), hardware stored per run.
    *Cannot resolve:* network and disk effects of a real cluster; absolute throughput is hardware-specific.
+   *RQ2 specifics (D-018):* the producer shares the host and cannot exceed ~14k rec/s (16k runs: 10,077–14,485
+   delivered, up to 155 s behind, 2.6% of records dropped as late), so mu comes from prefilled-topic saturation runs;
+   streams are density-scaled copies of 15-min (benign-dominant, rho0 1.75 rec/s, k up to ~18,000) and 10-min
+   (DNS flood) slices, so record diversity is far below real traffic at those rates; one 16k run (two_stage N=2
+   rep 1) failed in the producer (send errors) and that condition has 2 repeats instead of 3.
 6. **Memory.** *Mitigation:* polars lazy/streaming ingestion (peak RSS 8.3 GB for 30 GB of CSV); window
    state bounded by the watermark (pending flows only for open windows); M measured from container cgroups
    (sampled max of memory.current; lifetime memory.peak reported separately). *Cannot resolve:* JVM memory

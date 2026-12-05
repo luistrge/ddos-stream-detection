@@ -194,3 +194,32 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   at R ≈ 0.91: f 0.73 / 0.65 / 0.64 and D 13 / 16 / 19 s for w = 2 / 5 / 10 s; + entropies: R 0.914 at f 0.568 (vs 0.642
   without). **Cheap classifier [TEST-DAY ACCESS]** `p6_sweep_test_top8_seeds`: classify-all C 0.61 vs 3.46 (lgbm_full),
   R 0.9997, FPR 3.50%.
+
+- **p5_rq2 campaign (RQ2, Kafka + Spark, O(1)-per-record engine, store on a Docker named volume) — hypotheses written BEFORE
+  running.** Configs `experiments/configs/p5_rq2_{costmodel,benign,flood}.yaml`, chain `experiments/run_rq2_campaign.sh`
+  (logs `results/logs/`, done markers `results/markers/`). Real-time runs (speedup 1) give latency and the sustained test;
+  saturation runs (topic prefilled with a density-matched stream, job started afterwards, large maxOffsetsPerTrigger) give
+  mu_sat, C, M, f, sim_agreement without the single-host producer limit. All streams are DECLARED synthetic density scaling.
+  **H2:** (i) mu grows sub-linearly with workers on one host (shared 10-core Docker VM, Kafka and producer on the same host);
+  (ii) two_stage sustains more than classify_only only when f is well below 1 (at f = 1 the per-window store costs about as
+  much as the fused classification: 147.6 vs 139.6 CPU-s/10^6 at 8k rec/s, flood slice, N = 1); (iii) window latency stays near
+  window + lateness until lambda approaches mu; (iv) memory M stays bounded (does not grow with the run length).
+  **Cost model (M1):** Spark CPU is linear in classified records with slope b close to the standalone classifier cost (~3
+  CPU-s/10^6) and an intercept dominated by parsing/Arrow/job overhead; check b from forced f in {0, .25, .5, 1}.
+  Decision check: sim_agreement (fraction of windows with identical flag/sent/alarm vs the offline simulator on the same
+  replay) expected 1.0 except when late rows are dropped.
+- **p5_rq2 results (2026-12-05, campaign ended 14:27Z; analysis `uv run python -m ddos.rq2` → results/tables/rq2_*.csv,
+  rq2_summary.json, paper/final/tables/tab_rq2.tex).** Saturation (36 runs, all drained, sim_agreement 1.0, 0 late):
+  two_stage mu_sat 61,051 / 91,484 / 125,433 rec/s (benign-dominant, f 0.50) and 55,418 / 80,543 / 113,859 (flood,
+  f 1.0) for N = 1 / 2 / 4 (speed-up 2.05 at N = 4); classify_only 62,407 / 96,006 / 137,484 and 63,085 / 91,436 /
+  134,441. two_stage/classify_only mu ratio 0.91–0.98 (benign) and 0.85–0.88 (flood). Steady-state C 34–38 CPU-s/1e6
+  at N = 1, 53–58 at N = 4; M 3.1–3.2 GiB (N = 1) to 8.6–9.2 GiB (N = 4). Real time 8k: 24/24 sustained, per-run
+  delay p50 2.3–3.3 s (processing 0.3–1.3 s beyond the 2-s lateness), p95 ≤ 3.5 s, 0 late, agreement 1.0. Real time
+  16k: producer-limited (10,077–14,485 delivered, ≤155 s behind, 2.6% late-dropped; 17 runs, 1 producer failure),
+  not used for mu. Cost model (12 runs, N = 2, ~13,545 rec/s): C(f) = 109.7 ± 3.4 + (10.5 ± 5.8) f, classification
+  8.7% of C at f = 1. **H2:** (i) confirmed (sub-linear); (ii) refuted: two_stage never sustained more than
+  classify_only (classification is ~9% of Spark's per-record cost; the window store costs about as much);
+  (iii) confirmed at 8k (window end + lateness + ≤1.3 s); (iv) not tested separately (M grows with N, not measured
+  against run length). Cost-model slope b = 10.5 is above the ~3 CPU-s/1e6 standalone estimate (H refuted on b).
+  **Decision:** RQ2 answered with saturation mu, 8k latency and the cost model (D-018); 16k reported as a load-generator
+  limit.

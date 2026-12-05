@@ -153,3 +153,17 @@ Format: **what** was decided · **alternatives discarded** · **why**.
 - Result of re-running the selection on validation: D-014 (θ = 1.5) is selected again under both the old and the
   corrected criterion, so the frozen design stands.
 - Why: METHOD_REVIEW B1–B3, M (uncertainty, false alarms, RQ3 realism).
+
+## D-018 RQ2 measured by saturation runs; O(1) Spark engine; cost model (2026-12-05)
+- What: (1) The Spark engine computes window statistics in one pass per record (driver-accumulated partial sums)
+  and writes records to a per-window store (Docker named volume) read back only for windows sent to the
+  classifier; classify-all is a single-pass job without store or filter. (2) mu is measured from a topic prefilled
+  with a density-matched stream (saturation runs: steady-state rate after 30 s until 90% processed), not by raising
+  the producer rate. (3) Real-time runs (8k, 16k rec/s, event-time pace) give the delay and the sustained test.
+  (4) Marginal Spark cost of classification from forced routing fractions f in {0, .25, .5, 1} (linear fit).
+  (5) Streams are DECLARED density scaling (k = lambda / rho0 replicas with jitter), warm-started reference.
+- Alternatives: raising the producer rate until Spark falls behind (the original plan, discussion Sec. V practice 3);
+  compressing event time (changes window statistics and the reference); a separate load-generator host (not available).
+- Why: the producer on the same host could not deliver more than ~14k rec/s (falls behind, bursts, late drops), far
+  below Spark's capacity (mu_sat >= 55k), so the ramp would measure the load generator; the first engine re-scanned
+  pending rows (cost grew with window size), which would have penalized the two-stage design unfairly.
