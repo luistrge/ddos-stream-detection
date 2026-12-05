@@ -1,0 +1,17 @@
+# RQ2 benchmark harness smoke: proves the harness end to end (not a measurement campaign).
+name: p5_bench_smoke
+stream: {day: "01-12", t_from: 40000.0, t_to: 40120.0, scenario: real, replicas: 1, jitter: 5.0, seed: 0}
+detector: {w: 5.0, epoch: 60.0, mode: two_stage, policy: sanitized, warmup_epochs: 2, theta: 4.0}
+model: models/p2_classifiers-20261204T235223Z/lgbm_full
+lateness: 2.0
+workers: [1]            # 2 cores per worker (fixed in docker-compose.yml)
+rates: [2000, 4000]
+duration_s: 30
+repeats: 1
+cooldown_s: 5
+drain_s: 40
+kafka_partitions: 4
+max_offsets_per_trigger: 20000
+trigger_s: 1
+producer_procs: 2
+cgroup_sample_s: 1

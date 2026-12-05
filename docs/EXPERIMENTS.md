@@ -91,3 +91,10 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   (full: 1.00 → 0.26; ≈1×: 0.84 → 0.24); flag-based: f after a legitimate ×2/×3 shift stays 0.997–1.0.
 - **Decision:** D-014 (final design). Hypothesis H3 confirmed for contamination and freezing; the
   remedy is to judge "attack" with the full two-stage decision plus hysteresis rather than the filter flag.
+
+### Phase 6 — frozen configurations on the test day (03-11)
+- Frozen before any 03-11 detector run: classifier specs D-012, detector D-014, selection criterion
+  (`ddos.analysis`), metrics (METRICS.md). Each run below logs its own **[TEST-DAY ACCESS]** line.
+- **Hypotheses (before running):** classifier R on 03-11 lower than on validation for the unseen Portmap
+  (but Syn is now in training); detector D-014 reaches the same R_episode as classify-all with f ≈ 1 at the
+  real ratio and f < 1 at 10:1; RQ3 on the Syn flood reproduces the validation ordering of policies.

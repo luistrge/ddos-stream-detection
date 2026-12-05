@@ -323,6 +323,7 @@ def rq3(cfg: dict, run) -> dict:
     w, thr, seed = float(cfg.get("w", 5.0)), cfg.get("threshold", 0.5), cfg.get("seed", 0)
     rng = np.random.default_rng(seed)
     day, t_split = cfg.get("day", "01-12"), float(cfg["t_split"])
+    check_test_access(cfg, run, day, f"rq3 on {day} with preds {cfg['preds']}")
     df = load_stream(day, cfg["preds"]).filter(pl.col("t") >= t_split)
     epoch = float(cfg.get("detector", {}).get("epoch", 60.0))
     # ---- background (benign only), tiled; period rounded to whole epochs
