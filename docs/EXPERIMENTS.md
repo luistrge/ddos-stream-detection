@@ -39,3 +39,12 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   share of traffic inside floods while R_flow stays near classify-all; FPR falls with f. Filter-only has
   the lowest C but a high FPR within flagged windows. The inverted hand-off sends ~everything at 10:1.
   Static thresholds work at the real ratio but do not transfer across scenarios.
+- **Run:** `p3_sweep_val-20261205T000315Z`. **Result:** real ratio: every detector that keeps R_episode = 1
+  has f ≥ 0.957 (H1 confirmed: no saving when ~99.9% of records are in floods). 10:1: CUSUM (k = 2, θ = 16)
+  sends f = 0.501 with R_flow 0.926 (= classify-all), θ = 32 collapses (R 0.041). Unexpected: z-score
+  references drift: with protection, sub-threshold pre-flood windows (DNS 10:54–11:03, 20–100 rec/s) are
+  admitted, inflate the log-rate sd to ≈1 and by 11:30 the "normal" rate is ≈500 rec/s (θ = 6); thresholds
+  ≥ 6 then flag nothing. Contaminated collapses already at θ ≥ 1.5 (real ratio).
+- **Decision:** add a guard band (only windows with score ≤ admit_max enter the reference) and Huber
+  clipping of admitted values; re-sweep (p3_sweep_val_robust). Hypothesis: robust protected references
+  keep flagging floods at θ ∈ [4, 16] at the real ratio; at 10:1 the f–R curve shifts left.

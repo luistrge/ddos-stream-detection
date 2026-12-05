@@ -274,3 +274,150 @@ def sim_sweep(cfg: dict, run) -> dict:
     run.save_table(tab, "sweep")
     run.save_table(pl.DataFrame(ep_rows), "episodes")
     return {"filter_cost": fc, "c_clf": c_clf, "n_rows": len(rows), "eval_t0": t0, "eval_t1": t1}
+
+
+# =============================================================================================
+# RQ3: reference of normal vs attack duration (window-aggregate composition)
+# =============================================================================================
+ADDITIVE = None  # filled lazily: columns of aggregate_windows that are sums/counts
+
+
+def _additive_cols(W: pl.DataFrame) -> list[str]:
+    return [c for c in W.columns if c != "k"]
+
+
+def _agg(df: pl.DataFrame, w: float, thr: float) -> pl.DataFrame:
+    from sim.simulator import aggregate_windows
+
+    return aggregate_windows(df, w, p_col="p", thr=thr)
+
+
+def _shift_add(base: pl.DataFrame, add: pl.DataFrame, k_shift: int) -> pl.DataFrame:
+    """base + add shifted by k_shift windows (aggregates are additive). Keeps base's k range."""
+    cols = _additive_cols(base)
+    a = add.with_columns(pl.col("k") + k_shift)
+    j = base.join(a, on="k", how="left", suffix="_a").fill_null(0)
+    return j.select("k", *[(pl.col(c) + pl.col(f"{c}_a")).alias(c) for c in cols])
+
+
+def _tile(Wa: pl.DataFrame, n_windows: int) -> pl.DataFrame:
+    """Repeat an attack aggregate (k relative from 0) until it covers n_windows windows, then cut."""
+    L = Wa.height
+    parts = [Wa.with_columns(pl.col("k") + i * L) for i in range(-(-n_windows // L))]
+    return pl.concat(parts).filter(pl.col("k") < n_windows)
+
+
+def rq3(cfg: dict, run) -> dict:
+    """Reference policies vs attack duration and vs a legitimate level shift (synthetic, declared).
+
+    Background: benign flows of the 01-12 validation period (out-of-sample p), tiled `bg_copies` times.
+    Attack: the TFTP flood (unseen in training for the split model), thinned by `keep`, repeated to the
+    requested duration. Probe: the DrDoS_UDP validation flood, inserted `probe_after_min` after the attack.
+    """
+    from sim.simulator import run_detector
+
+    from .features import WINDOW_STATS
+    from .filter import DetectorConfig
+    from .metrics import evaluate, recall_vs_time
+
+    w, thr, seed = float(cfg.get("w", 5.0)), cfg.get("threshold", 0.5), cfg.get("seed", 0)
+    rng = np.random.default_rng(seed)
+    day, t_split = cfg.get("day", "01-12"), float(cfg["t_split"])
+    df = load_stream(day, cfg["preds"]).filter(pl.col("t") >= t_split)
+    epoch = float(cfg.get("detector", {}).get("epoch", 60.0))
+    # ---- background (benign only), tiled; period rounded to whole epochs
+    bg = df.filter(pl.col("y") == 0)
+    t0b = float(np.floor(bg["t"].min() / epoch) * epoch)
+    span = float(np.ceil((bg["t"].max() - t0b) / epoch) * epoch)
+    bgs = [bg.with_columns(pl.col("t") + i * span, pl.col("t_start") + i * span) for i in range(cfg.get("bg_copies", 2))]
+    bg_all = pl.concat(bgs)
+    Wbg = _agg(bg_all, w, thr)
+    k0 = int(Wbg["k"].min())
+    run.log.info(f"background: {bg_all.height} benign flows, {Wbg.height} windows, span {span * len(bgs) / 3600:.2f} h")
+
+    def flood(label: str, lo: float, hi: float, keep: float):
+        x = df.filter((pl.col("label").cast(pl.Utf8) == label) & (pl.col("t") >= lo) & (pl.col("t") < hi) & (pl.col("y") == 1))
+        if keep < 1.0:
+            x = x.filter(pl.Series(rng.random(x.height) < keep))
+        kl = int(np.floor(lo / w))
+        Wa = _agg(x, w, thr).with_columns(pl.col("k") - kl)
+        t_first = float(x["t"].min() - kl * w)
+        return Wa, t_first, x.height
+
+    fl = pl.read_csv(f"results/tables/floods_{day}.csv")
+    att = fl.filter(pl.col("label") == cfg.get("attack_label", "TFTP")).row(0, named=True)
+    prb = fl.filter(pl.col("label") == cfg.get("probe_label", "DrDoS_UDP")).sort("hi").row(-1, named=True)
+    det_base = dict(cfg["detector"], w=w)
+    rows, curves = [], []
+    for keep in cfg["keeps"]:
+        Wa, ta_rel, na = flood(att["label"], att["lo"], att["hi"], keep)
+        Wp, tp_rel, npb = flood(prb["label"], prb["lo"], prb["hi"], keep)
+        run.log.info(f"keep={keep}: attack flood {na} flows/{Wa.height} windows; probe {npb} flows")
+        for dur in cfg["durations_min"]:
+            nwin = int(dur * 60 / w)
+            ks = k0 + int(cfg.get("attack_start_min", 45) * 60 / w)
+            W = _shift_add(Wbg, _tile(Wa, nwin), ks)
+            kp = ks + nwin + int(cfg.get("probe_after_min", 60) * 60 / w)
+            W = _shift_add(W, Wp, kp)
+            t_a, t_e = ks * w + ta_rel, (ks + nwin) * w
+            tp_a, tp_e = kp * w + tp_rel, (kp + Wp.height) * w
+            ep = pl.DataFrame({"label": ["ATTACK", "PROBE"], "ep": [0, 1], "t_a": [t_a, tp_a], "t_a_start": [t_a, tp_a],
+                               "t_e": [t_e, tp_e], "n_flows": [1, 1], "minor": [False, False]})
+            for pol in cfg["policies"]:
+                kw = dict(det_base)
+                kw.update(pol)
+                name = kw.pop("name")
+                dc = DetectorConfig(**kw)
+                Wd, info = run_detector(W, dc, WINDOW_STATS)
+                ev0 = k0 * w + cfg.get("attack_start_min", 45) * 60 - 600  # evaluate from 10 min before the attack
+                m = evaluate(Wd, ep, w, ev0, float(Wd["k"].max() + 1) * w)
+                eps = {e["label"]: e for e in m.pop("episodes")}
+                post = Wd.filter((pl.col("k") >= ks + nwin + int((w + 10) // w) + 1) & (pl.col("k") < kp))
+                post_fa = post.filter(pl.col("alarm") & (pl.col("A") == 0)).height
+                rows.append({"keep": keep, "duration_min": dur, "policy": name,
+                             "R_attack": eps["ATTACK"]["R_flow_ep"], "D_attack": eps["ATTACK"]["D"],
+                             "detected_attack": eps["ATTACK"]["detected"],
+                             "f_during_attack": float(Wd.filter((pl.col("k") >= ks) & (pl.col("k") < ks + nwin))["sent"].mean()),
+                             "f_after_attack": float(post["sent"].mean()), "false_alarms_after": post_fa,
+                             "post_hours": post.height * w / 3600,
+                             "R_probe": eps["PROBE"]["R_flow_ep"], "D_probe": eps["PROBE"]["D"],
+                             "detected_probe": eps["PROBE"]["detected"],
+                             "FPR_flow": m["FPR_flow"], "false_alarms_per_h": m["false_alarms_per_h"],
+                             "ref_mean_rate_end": info["ref"]["mean"][0]})
+                rv = recall_vs_time(Wd, t_a, t_e, w, bin_s=cfg.get("bin_s", 300))
+                curves.append(rv.with_columns(pl.lit(keep).alias("keep"), pl.lit(dur).alias("duration_min"),
+                                              pl.lit(name).alias("policy")))
+        run.log.info(f"keep={keep} done")
+    # ---- legitimate level shift (no attack): benign rate x `shift_factor` from `shift_at_min`
+    shift_rows = []
+    for fac in cfg.get("shift_factors", []):
+        extra = []
+        t_shift = t0b + cfg.get("shift_at_min", 90) * 60
+        later = bg_all.filter(pl.col("t") >= t_shift)
+        for _c in range(int(fac) - 1):
+            j = rng.uniform(-cfg.get("jitter", 60.0), cfg.get("jitter", 60.0), later.height)
+            extra.append(later.with_columns(pl.col("t") + pl.Series(j), pl.col("t_start") + pl.Series(j))
+                         .filter(pl.col("t") >= t_shift))
+        Ws = _agg(pl.concat([bg_all, *extra]).sort("t"), w, thr)
+        ks = int(np.floor(t_shift / w))
+        for pol in cfg["policies"]:
+            kw = dict(det_base)
+            kw.update(pol)
+            name = kw.pop("name")
+            Wd, _ = run_detector(Ws, DetectorConfig(**kw), WINDOW_STATS)
+            aft = Wd.filter(pl.col("k") >= ks).with_columns(((pl.col("k") - ks) * w / 60).alias("min_after"))
+            roll = aft["sent"].rolling_mean(window_size=int(600 / w), min_samples=1).to_numpy()
+            rec = np.where(roll[int(600 / w):] < 0.1)[0]
+            shift_rows.append({"shift_factor": fac, "policy": name,
+                               "f_before": float(Wd.filter((pl.col("k") < ks) & pl.col("warm"))["sent"].mean()),
+                               "f_after_1h": float(aft.filter(pl.col("min_after") < 60)["sent"].mean()),
+                               "f_after_2h": float(aft.filter((pl.col("min_after") >= 60) & (pl.col("min_after") < 120))["sent"].mean()),
+                               "minutes_to_recover": float((rec[0] + int(600 / w)) * w / 60) if rec.size else None,
+                               "false_alarms_per_h_after": aft.filter(pl.col("alarm")).height / (aft.height * w / 3600),
+                               "FP_flows_after": int(aft.filter(pl.col("sent"))["FP"].sum()),
+                               "benign_flows_after": int(aft["B"].sum())})
+    run.save_table(pl.DataFrame(rows), "duration")
+    run.save_table(pl.concat(curves), "recall_vs_time")
+    if shift_rows:
+        run.save_table(pl.DataFrame(shift_rows), "shift")
+    return {"n_rows": len(rows), "attack": att, "probe": prb}

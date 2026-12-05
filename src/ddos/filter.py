@@ -46,6 +46,8 @@ class DetectorConfig:
     protect_on: str = "flag"  # "flag" | "alarm": what counts as "judged attack" for protection
     max_freeze_epochs: int = 30
     alarm_min: int = 3  # min flows labeled attack by the classifier for an alarm
+    admit_max: float | None = None  # guard band: windows scoring above this are not admitted (None = theta)
+    clip_c: float | None = None  # Huber clipping of admitted values (reference.Reference.clip_c)
 
     def __post_init__(self):
         assert self.mode in MODES, self.mode
@@ -76,7 +78,7 @@ class Detector:
         self.idx = np.array([all_stats.index(s) for s in cfg.stats])
         self.one_sided = np.array([s == "rate" for s in cfg.stats])
         self.ref = Reference(dim=len(all_stats), alpha=cfg.alpha, var_floor=cfg.var_floor,
-                             policy=cfg.policy, max_freeze_epochs=cfg.max_freeze_epochs)
+                             policy=cfg.policy, max_freeze_epochs=cfg.max_freeze_epochs, clip_c=cfg.clip_c)
         self.wpe = int(round(cfg.epoch / cfg.w))  # windows per epoch
         self.cusum = 0.0
         self._last_decided: int | None = None
@@ -143,6 +145,8 @@ class Detector:
         else:
             alarm, label_all = bool(sent and (n_pred_attack or 0) >= c.alarm_min), False
         judged = f if c.protect_on == "flag" else alarm
+        if c.admit_max is not None and c.score != "static" and s > c.admit_max:
+            judged = True  # guard band: suspicious-but-unflagged windows stay out of the reference
         self.ref.offer(x_all, judged_attack=judged and warm, x_sanitized=x_sanitized if sent else None)
         if (k + 1) % self.wpe == 0:
             self.ref.end_epoch()
