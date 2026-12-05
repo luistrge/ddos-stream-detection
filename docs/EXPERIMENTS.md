@@ -110,3 +110,16 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
 - **[TEST-DAY ACCESS]** run `p6_sweep_test_top8-20261205T002321Z`: sim_sweep on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_top8
 
 - **[TEST-DAY ACCESS]** run `p6_rq3_test-20261205T002332Z`: rq3 on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
+- **Run:** `p6_classifier_final-20261205T002117Z`. **Result:** 03-11 R / FPR: lgbm_full 0.9999 / 0.029642;
+  lgbm_top8 0.9997 / 0.034493; lgbm_no_tcpfp 0.9998 / 0.015886. Unseen Portmap: 0.9997 (lgbm_full). FPR is
+  ~130× the validation value (0.000222): the benign class does not transfer across days; TCP-fingerprint
+  features make it worse. Hypothesis on recall refuted (Portmap is caught), FPR is the real gap.
+- **Run:** `p6_sweep_test-20261205T002310Z` (+ `_top8`). **Result (D-014, θ 1.5):** real f 1.000 / R 1.000 /
+  FPR 0.02928 / R_episode 1.00 / D_median 10 s; 1:1 f 0.910 / R 0.998; 10:1 f 0.892 / R 1.000 / 117.7 false
+  alarms/h (classifier FPR × benign volume). Contaminated (θ 1.5, real): R 0.351. Inverted hand-off at 10:1
+  saves only with FPR ≥ 27% (θ 3: f 0.705, FPR 27.3%).
+- **Run:** `p6_rq3_test-20261205T002332Z` (Syn flood extended). **Result:** D-014 policy R_attack 1.00
+  (full and ≈6× intensity, 5–240 min), 0.81–0.87 at ≈1× (no decay with duration); contaminated decays to
+  0.20–0.29. Freezing risk measured: with the cross-day classifier FPR, false alarms re-enter the hold and
+  after a legitimate ×3 shift D-014 needs 80.3 min to return to its pre-shift level (×2: 22.5 min);
+  sanitized 10 min but R 0.06–0.10 at ≈1×; flag-based never recovers within 2 h (×3).
