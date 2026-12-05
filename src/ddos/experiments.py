@@ -208,13 +208,16 @@ def filter_cost(df: pl.DataFrame, w: float, n: int = 2_000_000, reps: int = 3) -
     return {"cpu_s_per_1e6": float(np.median(ts)), "min": float(min(ts)), "max": float(max(ts)), "n": sub.height}
 
 
-def _scenario_streams(df: pl.DataFrame, names: list[str], seed: int):
+def _scenario_streams(df: pl.DataFrame, names: list[str], seeds):
+    """Yields (name, seed, scenario, stream). The real ratio has no randomness: it is yielded once (seed -1)."""
     from .replay import apply_scenario, ratio_scenario
 
+    seeds = [seeds] if isinstance(seeds, int) else list(seeds)
     nb, na = int((df["y"] == 0).sum()), int((df["y"] == 1).sum())
     for name in names:
-        sc = ratio_scenario(name, nb, na, seed=seed)
-        yield name, sc, (df if name == "real" else apply_scenario(df, sc))
+        for sd in ([-1] if name == "real" else seeds):
+            sc = ratio_scenario(name, nb, na, seed=max(sd, 0))
+            yield name, sd, sc, (df if name == "real" else apply_scenario(df, sc))
 
 
 def sim_sweep(cfg: dict, run) -> dict:
@@ -242,17 +245,18 @@ def sim_sweep(cfg: dict, run) -> dict:
     all_stats = WINDOW_STATS + (ENTROPY_STATS if entropy else ())
     df = add_flow_stats(load_stream(day, cfg["preds"], entropy))
     run.log.info(f"stream {day}: {df.height} rows")
-    fc = filter_cost(df, w)
+    fc = ({"cpu_s_per_1e6": float(cfg["c_filter"]), "source": "config (clean measurement)"} if "c_filter" in cfg
+          else filter_cost(df, w))
     c_clf = float(cfg["c_clf"])
     run.log.info(f"filter cost {fc}; classifier cost {c_clf}")
     t0, t1 = float(cfg["eval_t0"]), float(cfg.get("eval_t1") or df["t"].max())
     rows, ep_rows = [], []
     floods = flood_intervals(df, cfg.get("flood_min_per_min", 1000), cfg.get("flood_merge_gap_min", 0))
     run.save_table(floods, "flood_intervals")
-    for sname, sc, s in _scenario_streams(df, cfg.get("scenarios", ["real"]), seed):
-        ep = episodes_in(s, floods)
+    for sname, sd, sc, s in _scenario_streams(df, cfg.get("scenarios", ["real"]), cfg.get("seeds", seed)):
+        ep = episodes_in(s, floods, min_flows=cfg.get("episode_min_flows", 50))
         W = aggregate_windows(s, w, p_col="p", thr=cfg.get("threshold", 0.5), entropy=entropy)
-        run.log.info(f"scenario {sname}: {s.height} rows, {W.height} windows, keep={sc.attack_keep:.5f} "
+        run.log.info(f"scenario {sname} seed {sd}: {s.height} rows, {W.height} windows, keep={sc.attack_keep:.5f} "
                      f"copies={sc.benign_copies}, episodes={ep.filter(~pl.col('minor')).height}")
         for d in cfg["detectors"]:
             d = dict(d)
@@ -265,10 +269,10 @@ def sim_sweep(cfg: dict, run) -> dict:
                 Wd, info = run_detector(W, dc, all_stats, entropy=entropy)
                 m = evaluate(Wd, ep, w, t0, t1, c_filter=fc["cpu_s_per_1e6"], c_clf=c_clf)
                 eps = m.pop("episodes")
-                rows.append({"scenario": sname, "detector": name, "theta": dc.theta, "mode": dc.mode,
+                rows.append({"scenario": sname, "seed": sd, "detector": name, "theta": dc.theta, "mode": dc.mode,
                              "score": dc.score, "policy": dc.policy, **m})
                 for e in eps:
-                    ep_rows.append({"scenario": sname, "detector": name, "theta": dc.theta, **e})
+                    ep_rows.append({"scenario": sname, "seed": sd, "detector": name, "theta": dc.theta, **e})
             run.log.info(f"  {name}: done {len(thetas)} thetas")
     tab = pl.DataFrame(rows)
     run.save_table(tab, "sweep")

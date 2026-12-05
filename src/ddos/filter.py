@@ -25,7 +25,7 @@ from .features import WINDOW_STATS
 from .reference import Reference
 
 MODES = ("two_stage", "classify_all", "filter_only", "inverted")
-SCORES = ("zmax", "rate_z", "cusum", "static")
+SCORES = ("zmax", "rate_z", "cusum", "static", "quartile")
 
 
 @dataclass
@@ -50,6 +50,11 @@ class DetectorConfig:
     admit_max: float | None = None  # guard band: windows scoring above this are not admitted (None = theta)
     clip_c: float | None = None  # Huber clipping of admitted values (reference.Reference.clip_c)
     ref_init: dict | None = None  # optional steady-state reference {mean, var, n_updates} (RQ2 bench warm start)
+    # causal quartile rule (Pandey & Mishra-style baseline): a window is extreme if its first statistic in
+    # `stats` lies outside [q_lo, q_hi] quantiles of the previous `quart_hist` windows
+    q_lo: float = 0.25
+    q_hi: float = 0.75
+    quart_hist: int = 360
 
     def __post_init__(self):
         assert self.mode in MODES, self.mode
@@ -87,6 +92,7 @@ class Detector:
             self.ref.var = np.array(cfg.ref_init["var"], dtype=float)
             self.ref.n_updates = int(cfg.ref_init["n_updates"])
         self.cusum = 0.0
+        self._hist: list[float] = []
         self._last_decided: int | None = None
         self._last_closed: int | None = None
         self._pending: dict[int, tuple[bool, float, bool]] = {}
@@ -102,6 +108,19 @@ class Detector:
         c = self.cfg
         if c.score == "static":
             return float(np.expm1(x[0]))  # rate in flows/s
+        if c.score == "quartile":
+            v = float(x[self.idx[0]])
+            h = self._hist
+            if np.isnan(v):
+                return 0.0
+            ext = 0.0
+            if len(h) >= 30:
+                lo, hi = np.quantile(h, [c.q_lo, c.q_hi])
+                ext = 1.0 if (v < lo or v > hi) else 0.0
+            h.append(v)
+            if len(h) > c.quart_hist:
+                del h[0]
+            return ext
         zall = self.ref.zscores(x)
         if c.score == "rate_z":
             return float(zall[0]) if not np.isnan(zall[0]) else 0.0
@@ -123,7 +142,8 @@ class Detector:
         self._last_decided = k
         warm = self.warm
         s = self.score(x_all)
-        flag = True if (not warm and self.cfg.score != "static") else bool(s > self.cfg.theta)
+        nonadaptive = self.cfg.score in ("static", "quartile")  # need no reference warm-up
+        flag = True if (not warm and not nonadaptive) else bool(s > self.cfg.theta)
         self._pending[k] = (flag, s, warm)  # fail-open during warm-up
         return flag
 
