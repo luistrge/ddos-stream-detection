@@ -37,3 +37,6 @@ checkpoints/
 metastore_db/
 derby.log
 results/runs/smoke/
+
+# private working brief (kept locally, not published)
+docs/PROMPT_CLAUDE_CODE.md

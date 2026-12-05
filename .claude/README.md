@@ -5,8 +5,7 @@ with a team of sub-agents, under rules written by the authors. This folder holds
 anyone can see (and reuse) how the work was split, what each agent was allowed to do, and which rules
 were enforced mechanically rather than by trust.
 
-The brief given to the orchestrator is [`docs/PROMPT_CLAUDE_CODE.md`](../docs/PROMPT_CLAUDE_CODE.md);
-the rules every agent reads first are in [`CLAUDE.md`](../CLAUDE.md).
+The rules every agent reads first are in [`CLAUDE.md`](../CLAUDE.md).
 
 ## 1. Roles
 

@@ -6,7 +6,6 @@ work (not written afterwards), so they also document the process.
 
 | File | What it contains | When it was written |
 |---|---|---|
-| [`PROMPT_CLAUDE_CODE.md`](PROMPT_CLAUDE_CODE.md) | The original brief (in Spanish): goals, hard rules, known limitations, phases, agent setup, paper requirements. | Before starting |
 | [`CONTEXT.md`](CONTEXT.md) | Summary of what Entrega 2 (the graded state-of-the-art paper) commits to: problem, RQs, dataset figures, related work, gaps, mandatory evaluation practices, professor's feedback. | Phase 0 |
 | [`SPEC.md`](SPEC.md) | Milestones and hypotheses per RQ, experiment design, out-of-scope items, end-to-end check per milestone. | Phase 0 |
 | [`DECISIONS.md`](DECISIONS.md) | Decision log D-001 … D-019: what was decided, the alternatives, and why (e.g. D-010 temporal split, D-014 final design, D-017 protocol after the methodology review, D-018 RQ2 measurement, D-019 exclusion reasons). | Continuously |

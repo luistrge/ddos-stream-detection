@@ -65,7 +65,7 @@ throughput gain on Spark (RQ2) are findings of the paper, not omissions.
 
 ## 4. How we worked (philosophy)
 
-These principles were fixed before any code was written (`docs/PROMPT_CLAUDE_CODE.md`, `CLAUDE.md`)
+These principles were fixed before any code was written (`CLAUDE.md`)
 and enforced by tests, hooks and independent audits:
 
 1. **Correct and honest over fast.** A well-measured negative result is worth as much as a positive one.
