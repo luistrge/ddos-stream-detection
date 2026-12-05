@@ -140,3 +140,16 @@ Format: **what** was decided · **alternatives discarded** · **why**.
 - What: run p6_novelty_test (exact feature-vector match against the training day). 70.1% of 03-11 attack records
   (99.5% of PortMap) have a training-day twin; novel-vector recall 0.9998 overall, 0.943 for PortMap (914 records).
 - Why: audit 2 finding 1; the PortMap claim of generalization was overstated.
+
+## D-017 Evaluation protocol after the methodology review (2026-12-05)
+- What: (1) episode detection requires a true alarm; t_a from the per-second flood onset; minor episodes (< 50
+  records) excluded; chance-detection baseline and three false-alarm rates reported. (2) 20 seeds for every
+  thinned/reused scenario; results as mean ± sd. (3) Selection criterion adds an FPR constraint (≤ classify-all +
+  0.1 pp) and is applied to seed means (src/ddos/analysis.py --seeds; results/tables/rq1_selection_seeds.csv).
+  (4) Fair baselines: static threshold (θ = 4 rec/s, selected by the same criterion), inverted hand-off with a
+  non-freezing reference (θ = 8 under the criterion), causal Pandey-style quartile rules (eliminated by the FPR
+  constraint). (5) RQ3 adds ramp and pulse attacks and the static baseline, 5 seeds; recovery with a 2-min window.
+  (6) The volume-relative alarm rule (alarm_frac) is evaluated only post hoc, separated from frozen results.
+- Result of re-running the selection on validation: D-014 (θ = 1.5) is selected again under both the old and the
+  corrected criterion, so the frozen design stands.
+- Why: METHOD_REVIEW B1–B3, M (uncertainty, false alarms, RQ3 realism).

@@ -158,3 +158,25 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
   benign volume; quartile/inverted baselines have FPR ≥ 10× D-014's. RQ3: a ramp attack contaminates the
   contaminated reference more slowly but still; D-014 holds with ramps (the first alarm opens the hold) and pulses;
   the static threshold does not adapt to a ×3 legitimate shift (f stays high).
+
+- **[TEST-DAY ACCESS]** run `p6_rq3_test_s0-20261205T051127Z`: rq3 on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
+
+- **[TEST-DAY ACCESS]** run `p6_rq3_test_s1-20261205T051206Z`: rq3 on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
+
+- **[TEST-DAY ACCESS]** run `p6_rq3_test_s2-20261205T051307Z`: rq3 on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
+
+- **[TEST-DAY ACCESS]** run `p6_rq3_test_s3-20261205T051419Z`: rq3 on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
+
+- **[TEST-DAY ACCESS]** run `p6_rq3_test_s4-20261205T051525Z`: rq3 on 03-11 with preds p6_classifier_final-20261205T002117Z/lgbm_full
+- **p6_sweep_test_seeds-20261205T050902Z [TEST-DAY ACCESS], 20 seeds. Result:** D-014 θ 1.5, f mean (sd): real 0.9998;
+  1:10 0.984 (0.001); 1:1 0.910 (0.001); 10:1 0.985 (0.025) — the earlier single-seed 0.892 at 10:1 was the most
+  favorable of 20 seeds. Chance-detection probability per episode 0.84–1.0 for every detector incl. classify-all on
+  the test day (attack-free-window alarm rate 12–137/h): with the cross-day FPR and the absolute alarm rule, episode
+  recall on the test day is not evidence of detection. Static θ 4: f 0.999 / 0.974 / 0.860 / 0.989. Quartile rules
+  FPR 52–73%; inverted (contaminated, θ 3) FPR 5–16%. **Hypotheses:** D-014 true-alarm R_episode = 1 confirmed but
+  uninformative; static vs D-014 similar on the test day (refutes "static sends more at 10:1").
+- **p6_rq3_test_s0..s4 [TEST-DAY ACCESS], 5 seeds, step/ramp/pulse. Result:** alarm+hold R 1.00 (full, 12 rec/s;
+  ramp at 12 rec/s 0.98), 0.78–0.87 at 2.5 rec/s step/pulse, 0.49–0.68 for a slow ramp at 2.5 rec/s; contaminated
+  0.06–0.30 for ≥ 30 min; static θ 4 0.25–0.69 at 2.5 rec/s; ×3 legitimate shift: recovery 22.5 min (alarm+hold),
+  26.2 min (static, f 0.22 → 0.77), 2 min (contaminated), never within the run for flag protection (376.7 min).
+  Hypotheses: ramp contamination confirmed; D-014 robust except slow low-intensity ramps (partly refuted).

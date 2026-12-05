@@ -4,7 +4,8 @@ Criterion (fixed before looking at the test day): for each candidate filter fami
 pick the single threshold θ that minimizes the mean fraction sent to the classifier f over the four
 ratio scenarios, subject to, in EVERY scenario of the 01-12 validation period:
   (a) R_episode equal to classify-all's, and
-  (b) R_flow >= (1 - tol) * R_flow(classify-all), tol = 0.03 (at most 3% relative per-flow recall loss).
+  (b) R_flow >= (1 - tol) * R_flow(classify-all), tol = 0.03 (at most 3% relative per-flow recall loss),
+  (c) FPR_flow <= FPR_flow(classify-all) + 0.001 (added after the methodology review; does not change D-014).
 Ties -> smaller median delay. The selected design is the family with the lowest mean f (then lowest C).
 """
 
@@ -17,6 +18,7 @@ from pathlib import Path
 import polars as pl
 
 TOL = 0.03
+FPR_TOL = 0.001
 RUNS = {
     5.0: ["p3_sweep_val_robust", "p3_sweep_val", "p3_sweep_val_hold_w5"],
     2.0: ["p3_ablation_w2"],
@@ -55,10 +57,14 @@ def select(t: pl.DataFrame, tol: float = TOL) -> pl.DataFrame:
     t = seed_mean(t)
     base = (t.filter(pl.col("detector") == "classify_all")
             .group_by(["run_id", "scenario"]).agg(pl.col("R_flow").first().alias("R_all"),
-                                                  pl.col("R_episode").first().alias("E_all")))
-    x = t.filter(pl.col("mode") == "two_stage").join(base, on=["run_id", "scenario"])
+                                                  pl.col("R_episode").first().alias("E_all"),
+                                                  pl.col("FPR_flow").first().alias("F_all")))
+    x = t.filter(pl.col("mode").is_in(["two_stage", "inverted"])).join(base, on=["run_id", "scenario"])
     x = x.with_columns(((pl.col("R_episode") >= pl.col("E_all") - 1e-9)
-                        & (pl.col("R_flow") >= (1 - tol) * pl.col("R_all"))).alias("ok"))
+                        & (pl.col("R_flow") >= (1 - tol) * pl.col("R_all"))
+                        # (c) FPR no worse than classify-all + 0.1 percentage point (added 2026-12-05: the paper's
+                        # objective includes FPR; without it, designs that label whole windows unclassified "win")
+                        & (pl.col("FPR_flow") <= pl.col("F_all") + FPR_TOL)).alias("ok"))
     g = (x.group_by(["run_id", "w", "detector", "theta"])
          .agg(pl.col("ok").all().alias("ok_all"), pl.col("f_sent").mean().alias("f_mean"),
               pl.col("C").mean().alias("C_mean"), pl.col("D_median").median().alias("D_med"),

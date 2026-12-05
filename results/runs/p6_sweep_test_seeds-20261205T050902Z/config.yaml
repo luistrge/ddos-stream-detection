@@ -1,0 +1,134 @@
+kind: sim_sweep
+frozen: true
+test_day: 03-11
+seed: 0
+seeds:
+- 0
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+- 8
+- 9
+- 10
+- 11
+- 12
+- 13
+- 14
+- 15
+- 16
+- 17
+- 18
+- 19
+day: 03-11
+train_day: 01-12
+preds: p6_classifier_final-20261205T002117Z/lgbm_full
+threshold: 0.5
+c_clf: 3.341
+c_filter: 0.123
+w: 10.0
+entropy: true
+eval_t0: 34200.0
+episode_min_flows: 50
+scenarios:
+- real
+- '1:10'
+- '1:1'
+- '10:1'
+detectors:
+- name: classify_all
+  mode: classify_all
+  policy: protected
+  thetas:
+  - 4.0
+- name: two_stage_D014
+  mode: two_stage
+  score: zmax
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  thetas:
+  - 1.0
+  - 1.25
+  - 1.5
+  - 1.75
+  - 2
+  - 2.25
+  - 2.5
+  - 3
+  - 3.5
+  - 4
+  - 5
+  - 6
+  - 8
+- name: two_stage_static
+  mode: two_stage
+  score: static
+  policy: protected
+  thetas:
+  - 2
+  - 3
+  - 4
+  - 5
+  - 7
+  - 10
+  - 15
+  - 20
+  - 30
+  - 50
+  - 100
+- name: filter_only_D014
+  mode: filter_only
+  score: zmax
+  policy: protected
+  protect_on: alarm_hold
+  admit_max: 2.0
+  hold_exit: 12
+  clip_c: 3.0
+  thetas:
+  - 1.0
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+  - 5
+  - 6
+  - 8
+- name: inverted_zmax_contaminated
+  mode: inverted
+  score: zmax
+  policy: contaminated
+  clip_c: 3.0
+  thetas:
+  - 1.0
+  - 1.5
+  - 2
+  - 2.5
+  - 3
+  - 4
+  - 5
+  - 6
+  - 8
+  - 12
+- name: inverted_quartile_rate
+  mode: inverted
+  score: quartile
+  stats:
+  - rate
+  policy: contaminated
+  thetas:
+  - 0.5
+- name: inverted_quartile_entropy
+  mode: inverted
+  score: quartile
+  stats:
+  - H_dst_ip_h
+  policy: contaminated
+  thetas:
+  - 0.5
