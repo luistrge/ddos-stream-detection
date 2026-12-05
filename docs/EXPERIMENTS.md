@@ -48,3 +48,12 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
 - **Decision:** add a guard band (only windows with score ≤ admit_max enter the reference) and Huber
   clipping of admitted values; re-sweep (p3_sweep_val_robust). Hypothesis: robust protected references
   keep flagging floods at θ ∈ [4, 16] at the real ratio; at 10:1 the f–R curve shifts left.
+- **Run:** `p3_sweep_val_robust-20261205T000635Z`. **Result:** with guard band + clipping the protected
+  z-max filter detects every validation flood at the real ratio for θ ≤ 16 (f ≥ 0.998). At 10:1 it gives a
+  smooth curve: θ 2.5 → f 0.559 / R 0.887; θ 3 → 0.464 / 0.856; θ 4 → 0.315 / 0.750; θ 5 → 0.199 / 0.594
+  (classify-all R 0.926). CUSUM + protection (+guard) freezes: f = 1.000 for every θ at 10:1. Sanitized is
+  worse than protected at the real ratio (θ ≥ 3: R_episode 0.75): flows of unseen attacks that the
+  classifier labels benign enter the reference.
+- **Decision:** ablations next (w = 2/10 s, address entropies, cheap classifier lgbm_top8). Hypotheses:
+  larger w lowers noise (shifts the curve up) at the cost of D; entropies add little beyond rate (attacker
+  and victim sets are tiny and fixed); lgbm_top8 lowers C ~6× at −0.003 R.

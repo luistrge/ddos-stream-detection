@@ -1,0 +1,21 @@
+# Phase 3 ablation: + address/port entropies in the window statistics (Limitation 1)
+kind: sim_sweep
+seed: 0
+day: "01-12"
+train_day: "01-12"
+preds: p2_classifiers-20261204T235223Z/lgbm_full
+threshold: 0.5
+c_clf: 3.137
+w: 5.0
+eval_t0: 45417.0
+entropy: true
+scenarios: ["real", "1:10", "1:1", "10:1"]
+detectors:
+  - {name: zmax_prot_robust, mode: two_stage, score: zmax, policy: protected, admit_max: 2.0, clip_c: 3.0,
+     thetas: [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 12, 16, 24, 32]}
+  - {name: zmax_prot_robust_entropy, mode: two_stage, score: zmax, policy: protected, admit_max: 2.0, clip_c: 3.0,
+     stats: [rate, l_fwd_pkts, l_bwd_pkts, l_fwd_bytes, l_dur, l_pkt_size, syn, H_src_ip_h, H_dst_ip_h, H_src_port, H_dst_port],
+     thetas: [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 12, 16, 24, 32]}
+  - {name: zmax_prot_robust_entropy_only, mode: two_stage, score: zmax, policy: protected, admit_max: 2.0, clip_c: 3.0,
+     stats: [rate, H_src_ip_h, H_dst_ip_h, H_src_port, H_dst_port],
+     thetas: [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 12, 16, 24, 32]}
