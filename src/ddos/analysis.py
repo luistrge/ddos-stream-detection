@@ -40,7 +40,19 @@ def load_candidates() -> pl.DataFrame:
     return pl.concat(parts, how="diagonal_relaxed")
 
 
+def seed_mean(t: pl.DataFrame) -> pl.DataFrame:
+    """Average metrics over seeds (multi-seed sweeps); single-seed sweeps pass through."""
+    if "seed" not in t.columns:
+        return t
+    keys = ["run_id", "w", "scenario", "detector", "theta", "mode"]
+    num = [c for c in ["f_sent", "C", "R_flow", "R_episode", "D_median", "f_windows_attack_free", "FPR_flow",
+                       "false_alarms_per_h", "alarms_attack_free_windows_per_h", "P_detect_by_chance_mean"]
+           if c in t.columns]
+    return t.group_by(keys).agg([pl.col(c).mean() for c in num] + [pl.len().alias("n_seeds")])
+
+
 def select(t: pl.DataFrame, tol: float = TOL) -> pl.DataFrame:
+    t = seed_mean(t)
     base = (t.filter(pl.col("detector") == "classify_all")
             .group_by(["run_id", "scenario"]).agg(pl.col("R_flow").first().alias("R_all"),
                                                   pl.col("R_episode").first().alias("E_all")))
@@ -58,14 +70,21 @@ def select(t: pl.DataFrame, tol: float = TOL) -> pl.DataFrame:
 
 
 def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "--seeds":
+        p = latest("p3_sweep_val_seeds")
+        t = pl.read_csv(p).with_columns(pl.lit(10.0).alias("w"), pl.lit(p.parent.name).alias("run_id"))
+        best = select(t)
+        out = Path("results/tables/rq1_selection_seeds.csv")
+        best.drop("ok_all").write_csv(out)
+        with pl.Config(tbl_rows=50, tbl_width_chars=200):
+            print(best.drop("ok_all"))
+        return
     t = load_candidates()
     best = select(t)
     out = Path("results/tables/rq1_selection.csv")
     best.drop("ok_all").write_csv(out)
     with pl.Config(tbl_rows=50, tbl_width_chars=200):
         print(best.drop("ok_all"))
-    if len(sys.argv) > 1:
-        print(t.filter(pl.col("detector") == sys.argv[1]).head())
 
 
 if __name__ == "__main__":

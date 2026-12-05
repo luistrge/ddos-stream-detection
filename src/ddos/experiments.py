@@ -311,6 +311,31 @@ def _tile(Wa: pl.DataFrame, n_windows: int) -> pl.DataFrame:
     return pl.concat(parts).filter(pl.col("k") < n_windows)
 
 
+def _profile(Wt: pl.DataFrame, prof: str, nwin: int, w: float, pulse_min: float = 5.0) -> pl.DataFrame:
+    """Expected-value thinning of an attack aggregate by a time profile phi(k) in [0, 1] (declared): counts are
+    rounded to phi*n and sums rescaled by the same exact ratio, so window means are preserved.
+    step: phi = 1; ramp: phi grows linearly from 0 to 1 over the attack; pulse: on/off every `pulse_min`."""
+    if prof == "step":
+        return Wt
+    k = Wt["k"].to_numpy()
+    if prof == "ramp":
+        phi = (k + 1) / nwin
+    elif prof == "pulse":
+        phi = ((k * w // (pulse_min * 60)) % 2 == 0).astype(float)
+    else:
+        raise ValueError(prof)
+    n = Wt["n"].to_numpy().astype(float)
+    n_new = np.round(phi * n)
+    ratio = np.where(n > 0, n_new / np.maximum(n, 1), 0.0)
+    cols = []
+    for c in Wt.columns:
+        if c == "k":
+            continue
+        v = Wt[c].to_numpy().astype(float) * ratio
+        cols.append(pl.Series(c, np.round(v) if Wt.schema[c].is_integer() else v).cast(Wt.schema[c]))
+    return pl.DataFrame([Wt["k"], *cols])
+
+
 def rq3(cfg: dict, run) -> dict:
     """Reference policies vs attack duration and vs a legitimate level shift (synthetic, declared).
 
@@ -359,13 +384,17 @@ def rq3(cfg: dict, run) -> dict:
         Wa, ta_rel, na = flood(att["label"], att["lo"], att["hi"], keep)
         Wp, tp_rel, npb = flood(prb["label"], prb["lo"], prb["hi"], keep)
         run.log.info(f"keep={keep}: attack flood {na} flows/{Wa.height} windows; probe {npb} flows")
-        for dur in cfg["durations_min"]:
+        for prof, dur in [(p_, d_) for p_ in cfg.get("profiles", ["step"]) for d_ in cfg["durations_min"]]:
             nwin = int(dur * 60 / w)
             ks = k0 + int(cfg.get("attack_start_min", 45) * 60 / w)
-            W = _shift_add(Wbg, _tile(Wa, nwin), ks)
+            Wt = _profile(_tile(Wa, nwin), prof, nwin, w, cfg.get("pulse_min", 5.0))
+            k_first = int(Wt.filter(pl.col("A") > 0)["k"].min())
+            W = _shift_add(Wbg, Wt, ks)
             kp = ks + nwin + int(cfg.get("probe_after_min", 60) * 60 / w)
             W = _shift_add(W, Wp, kp)
-            t_a, t_e = ks * w + ta_rel, (ks + nwin) * w
+            # step: first record time; ramp/pulse: start of the first window with attack records (approximation)
+            t_a = ks * w + ta_rel if prof == "step" else (ks + k_first) * w
+            t_e = (ks + nwin) * w
             tp_a, tp_e = kp * w + tp_rel, (kp + Wp.height) * w
             ep = pl.DataFrame({"label": ["ATTACK", "PROBE"], "ep": [0, 1], "t_a": [t_a, tp_a], "t_a_start": [t_a, tp_a],
                                "t_e": [t_e, tp_e], "n_flows": [1, 1], "minor": [False, False]})
@@ -380,7 +409,7 @@ def rq3(cfg: dict, run) -> dict:
                 eps = {e["label"]: e for e in m.pop("episodes")}
                 post = Wd.filter((pl.col("k") >= ks + nwin + int((w + 10) // w) + 1) & (pl.col("k") < kp))
                 post_fa = post.filter(pl.col("alarm") & (pl.col("A") == 0)).height
-                rows.append({"keep": keep, "duration_min": dur, "policy": name,
+                rows.append({"keep": keep, "profile": prof, "duration_min": dur, "policy": name,
                              "R_attack": eps["ATTACK"]["R_flow_ep"], "D_attack": eps["ATTACK"]["D"],
                              "detected_attack": eps["ATTACK"]["detected"],
                              "f_during_attack": float(Wd.filter((pl.col("k") >= ks) & (pl.col("k") < ks + nwin))["sent"].mean()),
@@ -391,7 +420,8 @@ def rq3(cfg: dict, run) -> dict:
                              "FPR_flow": m["FPR_flow"], "false_alarms_per_h": m["false_alarms_per_h"],
                              "ref_mean_rate_end": info["ref"]["mean"][0]})
                 rv = recall_vs_time(Wd, t_a, t_e, w, bin_s=cfg.get("bin_s", 300))
-                curves.append(rv.with_columns(pl.lit(keep).alias("keep"), pl.lit(dur).alias("duration_min"),
+                curves.append(rv.with_columns(pl.lit(keep).alias("keep"), pl.lit(prof).alias("profile"),
+                                              pl.lit(dur).alias("duration_min"),
                                               pl.lit(name).alias("policy")))
         run.log.info(f"keep={keep} done")
     # ---- legitimate level shift (no attack): benign rate x `shift_factor` from `shift_at_min`
@@ -413,12 +443,13 @@ def rq3(cfg: dict, run) -> dict:
             Wd, _ = run_detector(Ws, DetectorConfig(**kw), WINDOW_STATS)
             aft = Wd.filter(pl.col("k") >= ks).with_columns(((pl.col("k") - ks) * w / 60).alias("min_after"))
             f_before = float(Wd.filter((pl.col("k") < ks) & pl.col("warm"))["sent"].mean())
-            roll = aft["sent"].rolling_mean(window_size=int(600 / w), min_samples=1).to_numpy()
-            rec = np.where(roll[int(600 / w):] <= f_before + 0.05)[0]  # back to the pre-shift level (+5 pp)
+            rw = int(120 / w)  # 2-min rolling mean (was 10 min: floor of 10 min; METHOD_REVIEW)
+            roll = aft["sent"].rolling_mean(window_size=rw, min_samples=rw).to_numpy()
+            rec = np.where(roll[rw - 1:] <= f_before + 0.05)[0]  # back to the pre-shift level (+5 pp)
             shift_rows.append({"shift_factor": fac, "policy": name, "f_before": f_before,
                                "f_after_1h": float(aft.filter(pl.col("min_after") < 60)["sent"].mean()),
                                "f_after_2h": float(aft.filter((pl.col("min_after") >= 60) & (pl.col("min_after") < 120))["sent"].mean()),
-                               "minutes_to_recover": float((rec[0] + int(600 / w)) * w / 60) if rec.size else None,
+                               "minutes_to_recover": float((rec[0] + rw) * w / 60) if rec.size else None,
                                "false_alarms_per_h_after": aft.filter(pl.col("alarm")).height / (aft.height * w / 3600),
                                "FP_flows_after": int(aft.filter(pl.col("sent"))["FP"].sum()),
                                "benign_flows_after": int(aft["B"].sum())})
