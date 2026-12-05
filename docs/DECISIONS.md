@@ -96,3 +96,19 @@ Format: **what** was decided · **alternatives discarded** · **why**.
 - Discarded: logreg (most expensive and worst FPR), tree_d8 (cheapest, but recall 0.0004 on unseen Syn),
   no-TCP-fingerprint model as primary (3× FPR; kept as ablation).
 - Why: explicit criterion = lowest validation FPR at the highest recall, then cost; all choices on 01-12.
+
+## D-013 Selected detector design (Phase 3, 01-12 validation only)
+- What: window w = 10 s; statistics = log-rate + window means of 6 log flow features (no identifiers);
+  score = max z (one-sided on rate) against an EWMA reference (α = 0.1 per 60-s epoch); flag if score >
+  θ = 2.5; reference **protected** (flagged windows excluded) with a guard band (only windows with score ≤ 2
+  enter) and Huber clipping (±3 sd); stage 2 = lgbm_full on flagged windows only; alarm if ≥ 3 flows of a
+  flagged window are labeled attack.
+- Criterion (src/ddos/analysis.py, results/tables/rq1_selection.csv): one θ per family minimizing the mean
+  fraction sent over the four ratio scenarios, subject to R_episode = classify-all's and ≤ 3% relative
+  per-flow recall loss in every scenario. Families compared: z-max (protected/sanitized/contaminated,
+  basic/robust), rate-only z, CUSUM, static rate threshold, each at w ∈ {2, 5, 10} where run.
+- Discarded: CUSUM (no θ satisfies the constraints except f = 1; with protection it freezes), static
+  threshold (f 0.98), sanitized (unseen attacks misclassified as benign contaminate the reference),
+  contaminated (collapses at θ ≥ 1.5 on the real ratio), address entropies (improve the 10:1 curve by up
+  to ~0.06 R at f ≈ 0.3 but cannot be shown not to learn the testbed; Limitation 1), w = 2 s (noisier).
+- Why: lowest cost that keeps detection equal to classifying everything, chosen on validation only.

@@ -57,3 +57,17 @@ Every access to the test day (03-11) is marked **[TEST-DAY ACCESS]**.
 - **Decision:** ablations next (w = 2/10 s, address entropies, cheap classifier lgbm_top8). Hypotheses:
   larger w lowers noise (shifts the curve up) at the cost of D; entropies add little beyond rate (attacker
   and victim sets are tiny and fixed); lgbm_top8 lowers C ~6× at −0.003 R.
+- **Ablations:** `p3_ablation_w2-20261205T000858Z`, `p3_ablation_w10-20261205T000920Z`,
+  `p3_ablation_entropy-20261205T000932Z`, `p3_ablation_top8-*`. **Result (10:1):** w = 10 s improves the
+  curve (θ 3: f 0.509 / R 0.897 vs w = 5 s θ 2.5: 0.559 / 0.887) at higher D; w = 2 s is worse (θ 2.5: f 0.504 /
+  R 0.758). Entropy stats: θ 8 → f 0.290 / R 0.811 vs no entropy θ 4 → f 0.315 / R 0.750. lgbm_top8: same
+  curve, R −0.003, C_clf 0.486 vs 3.137. **Decision:** D-013 (selection script `ddos.analysis`).
+
+### p4_rq3_val — 2026-12-04
+- **Config:** experiments/configs/p4_rq3_val.yaml (selected design; TFTP flood extended to 5–240 min).
+- **Hypothesis (before running):** H3. Contaminated: recall over the attack decays within minutes at
+  high intensity (the variance inflates) and the post-attack probe is missed or delayed; the longer the
+  attack, the worse. Protected (basic): keeps detecting during the attack; robust protected same, and the
+  probe is detected. Max-freeze: recall drops after T_max = 10 min of freezing. Sanitized ≈ protected here
+  (TFTP is well classified). Legitimate ×2/×3 shift: protected references freeze (f stays ≈ 1 after the
+  shift), max-freeze recovers after ≈ T_max, contaminated recovers fastest.

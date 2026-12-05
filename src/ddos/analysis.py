@@ -1,0 +1,71 @@
+"""Design selection with an explicit criterion (Phase 3) -> results/tables/rq1_selection.csv.
+
+Criterion (fixed before looking at the test day): for each candidate filter family (detector name, w),
+pick the single threshold θ that minimizes the mean fraction sent to the classifier f over the four
+ratio scenarios, subject to, in EVERY scenario of the 01-12 validation period:
+  (a) R_episode equal to classify-all's, and
+  (b) R_flow >= (1 - tol) * R_flow(classify-all), tol = 0.03 (at most 3% relative per-flow recall loss).
+Ties -> smaller median delay. The selected design is the family with the lowest mean f (then lowest C).
+"""
+
+from __future__ import annotations
+
+import glob
+import sys
+from pathlib import Path
+
+import polars as pl
+
+TOL = 0.03
+RUNS = {
+    5.0: ["p3_sweep_val_robust", "p3_sweep_val"],
+    2.0: ["p3_ablation_w2"],
+    10.0: ["p3_ablation_w10"],
+}
+
+
+def latest(name: str) -> Path:
+    c = sorted(glob.glob(f"results/runs/{name}-*/sweep.csv"))
+    if not c:
+        raise FileNotFoundError(name)
+    return Path(c[-1])
+
+
+def load_candidates() -> pl.DataFrame:
+    parts = []
+    for w, names in RUNS.items():
+        for n in names:
+            p = latest(n)
+            parts.append(pl.read_csv(p).with_columns(pl.lit(w).alias("w"), pl.lit(p.parent.name).alias("run_id")))
+    return pl.concat(parts, how="diagonal_relaxed")
+
+
+def select(t: pl.DataFrame, tol: float = TOL) -> pl.DataFrame:
+    base = (t.filter(pl.col("detector") == "classify_all")
+            .group_by(["run_id", "scenario"]).agg(pl.col("R_flow").first().alias("R_all"),
+                                                  pl.col("R_episode").first().alias("E_all")))
+    x = t.filter(pl.col("mode") == "two_stage").join(base, on=["run_id", "scenario"])
+    x = x.with_columns(((pl.col("R_episode") >= pl.col("E_all") - 1e-9)
+                        & (pl.col("R_flow") >= (1 - tol) * pl.col("R_all"))).alias("ok"))
+    g = (x.group_by(["run_id", "w", "detector", "theta"])
+         .agg(pl.col("ok").all().alias("ok_all"), pl.col("f_sent").mean().alias("f_mean"),
+              pl.col("C").mean().alias("C_mean"), pl.col("D_median").median().alias("D_med"),
+              pl.len().alias("n_scen")))
+    g = g.filter(pl.col("ok_all") & (pl.col("n_scen") == 4)).sort(["f_mean", "D_med"])
+    best = g.group_by(["run_id", "w", "detector"]).agg(pl.all().first()).sort(["f_mean", "C_mean"])
+    return best
+
+
+def main() -> None:
+    t = load_candidates()
+    best = select(t)
+    out = Path("results/tables/rq1_selection.csv")
+    best.drop("ok_all").write_csv(out)
+    with pl.Config(tbl_rows=50, tbl_width_chars=200):
+        print(best.drop("ok_all"))
+    if len(sys.argv) > 1:
+        print(t.filter(pl.col("detector") == sys.argv[1]).head())
+
+
+if __name__ == "__main__":
+    main()
